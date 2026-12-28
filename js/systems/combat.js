@@ -15,6 +15,8 @@ export function createCombatSystem(ctx) {
   function swap(e) { if (e.guns.length > 1) { e.cur ^= 1; e.rel = 0; e.cd = Math.min(Math.max(e.cd, .12), .4); } }
   function hurt(e, d, by) {
     if (e.hp <= 0) return;
+    const displayedDamage = Math.max(0, Math.round(d));
+    if (by && displayedDamage > 0) ctx.fx.push({ x: e.x, y: e.y - e.r - 8, vx: ctx.rnd(-10, 10), vy: -34, t: .9, col: '#fff2a8', damageText: String(displayedDamage) });
     if (by) { const a = Math.min(e.armor, d * .6); e.armor -= a; d -= a; e.hurtBy = by; e.hurtT = 3; }
     e.hp -= d;
     if (e.hp <= 0) {
