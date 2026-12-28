@@ -48,14 +48,15 @@ export function createRenderer(ctx) {
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
     const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
     if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
-    const g=ctx.g,scale=ground?.72:1;
+    // Keep held weapons visually subordinate to the character; ground pickups stay readable.
+    const width=ground?48:56,height=ground?31:36;
     g.save();g.translate(x,y);g.rotate(angle);
     if(usingTransparentAtlas){
       const p=spriteCells[key]||spriteCells.pistol;
-      g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-42*scale,-27*scale,84*scale,54*scale);
+      g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-width/2,-height/2,width,height);
     }else{
       const p=sourceCells[key]||sourceCells.pistol;
-      g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-42*scale,-27*scale,84*scale,54*scale);
+      g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-width/2,-height/2,width,height);
     }
     g.restore();
   }
