@@ -33,13 +33,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Another workflow or manual commit may advance main while image processing runs.
-          git fetch origin main
-          git rebase origin/main
+          # Commit generated files locally first so rebase never sees a dirty worktree.
           git add assets/last-circle-sprites-transparent.png assets/last-circle-sprites-transparent.json
           if git diff --cached --quiet; then
             echo "Generated atlas is unchanged."
           else
             git commit -m "Generate compact transparent sprite atlas"
-            git push
           fi
+          # Rebase the generated-assets commit onto the latest main, then push.
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
