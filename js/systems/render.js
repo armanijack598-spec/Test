@@ -11,25 +11,33 @@ export function createRenderer(ctx) {
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey),shapeKey=key==='arc_exotic'?'arc':key==='rifle_legendary'?'rifle':key,g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
-    const cell=weaponCells[key]||weaponCells.pistol;
-    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth){
-      g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-25,-17,50,34);
-      if(key==='arc_exotic'){
-        // Exotic arc caster keeps the arc silhouette but gains its own energy treatment.
-        g.save();g.globalCompositeOperation='lighter';g.strokeStyle='#ff62e8';g.fillStyle='rgba(255,83,225,.42)';g.lineWidth=2.2;
-        g.beginPath();g.arc(12,-1,7,-.9,.9);g.stroke();g.beginPath();g.arc(12,-1,3.5,0,Math.PI*2);g.fill();
-        g.strokeStyle='#ffd0fb';g.lineWidth=1.5;g.beginPath();g.moveTo(5,-8);g.lineTo(9,-4);g.lineTo(5,0);g.lineTo(10,4);g.lineTo(7,8);g.stroke();
-        g.restore();
-      }
+    // High-contrast silhouettes are drawn procedurally so weapon classes remain readable at a distance.
+    const stock=(x1,y1,x2,y2,color)=>{g.strokeStyle=edge;g.lineWidth=6;g.lineCap='square';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle=color;g.lineWidth=3.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+    const barrel=(x1,y1,x2,y2,w=3)=>{g.strokeStyle=edge;g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle=accent;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+    const receiver=(x,y,w,h,color=metal)=>{g.fillStyle=edge;g.beginPath();g.roundRect(x-w/2-1,y-h/2-1,w+2,h+2,2);g.fill();g.fillStyle=color;g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,2);g.fill()};
+    if(shapeKey==='shotgun'){
+      stock(-13,0,-23,5,'#a66a35');receiver(-2,0,18,9);barrel(5,-2,24,-2,4);barrel(5,3,24,3,3);receiver(-4,7,5,9,'#a66a35');g.fillStyle='#d8b06b';g.fillRect(8,-6,4,2);
+    }else if(shapeKey==='auto'){
+      stock(-14,0,-23,4,'#a66a35');receiver(-1,0,21,10);barrel(8,-3,24,-3,3);barrel(8,1,24,1,3);receiver(-3,8,7,9);g.fillStyle='#d8b06b';g.fillRect(14,-7,3,3);
+    }else if(shapeKey==='rifle'){
+      stock(-13,0,-25,0,'#a66a35');receiver(0,0,23,8);barrel(11,-2,28,-2,2.5);receiver(-2,8,5,10);g.fillStyle='#b7c2c4';g.fillRect(-5,-6,8,2);g.fillRect(8,-5,5,2);
+    }else if(shapeKey==='lmg'){
+      stock(-15,0,-26,1,'#8b633d');receiver(0,0,26,9);barrel(12,-3,30,-3,3);receiver(-3,9,7,13,'#59666a');g.fillStyle='#c3a34b';g.fillRect(2,5,8,9);g.fillRect(-6,-7,10,2);
+    }else if(shapeKey==='smg'){
+      stock(-12,0,-20,3,'#6f5540');receiver(0,0,22,9);barrel(11,-2,23,-2,2.5);receiver(-1,8,5,8);g.fillStyle='#aeb9bd';g.fillRect(-7,-6,7,2);
+    }else if(shapeKey==='sniper'){
+      stock(-14,0,-27,0,'#87613d');receiver(0,0,25,6);barrel(12,-2,34,-2,2);receiver(-1,-7,13,4,'#82949a');g.fillStyle='#11191a';g.fillRect(3,-8,3,6);receiver(-5,6,4,7);
+    }else if(shapeKey==='rocket'){
+      stock(-13,0,-23,3,'#6b5941');receiver(1,0,24,11,'#52605d');g.fillStyle='#b9c3b8';g.fillRect(8,-7,20,14);g.fillStyle='#8caa53';g.beginPath();g.moveTo(28,-7);g.lineTo(35,0);g.lineTo(28,7);g.closePath();g.fill();g.fillStyle='#d4ddd0';g.fillRect(5,-9,3,18);
+    }else if(shapeKey==='pulse'||shapeKey==='arc'){
+      stock(-13,0,-22,3,'#52616a');receiver(0,0,25,11,'#536878');barrel(11,-2,28,-2,3);g.fillStyle=shapeKey==='arc'?'#48eaff':'#66baff';g.shadowColor=g.fillStyle;g.shadowBlur=7;g.fillRect(-4,-2,12,3);g.shadowBlur=0;g.fillStyle='#b8d8e8';g.fillRect(3,-8,5,3);
+    }else if(shapeKey==='pistol'||shapeKey==='revolver'){
+      receiver(0,-1,20,8);barrel(8,-3,19,-3,2);receiver(-3,7,7,11,'#65513e');if(shapeKey==='revolver'){g.fillStyle='#b8c2c4';g.beginPath();g.arc(-2,-1,4,0,Math.PI*2);g.fill();g.strokeStyle=edge;g.lineWidth=1;g.stroke()}
+    }else{
+      receiver(0,0,24,9);barrel(10,-3,27,-3,3);receiver(-2,8,6,9);
     }
-    else {const body=(w,h)=>{g.fillStyle=metal;g.strokeStyle=edge;g.lineWidth=2;g.beginPath();g.roundRect(-w/2,-h/2,w,h,2);g.fill();g.stroke()};
-      if(shapeKey==='pistol'||shapeKey==='revolver'){body(shapeKey==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(shapeKey==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
-      else if(shapeKey==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
-      else if(shapeKey==='shotgun'||shapeKey==='auto'){body(31,8);rect(4,-3,19,2,accent,1);rect(-4,2,8,10,metal,2);rect(11,2,8,3,accent,1)}
-      else if(shapeKey==='rifle'||shapeKey==='lmg'){body(shapeKey==='lmg'?36:31,8);rect(5,-3,20,2,accent,1);rect(-5,2,7,10,metal,2);rect(-14,-5,9,3,accent,1)}
-      else if(shapeKey==='sniper'){body(40,6);rect(5,-3,25,2,accent,1);rect(-5,-7,10,3,'#7d8b8a',1);rect(-9,2,8,9,metal,2)}
-      else {body(30,9);rect(1,-5,14,3,accent,2);rect(7,3,9,3,accent,2);circ(-11,0,3,accent)}
-    }
+    if(key==='arc_exotic'){g.save();g.globalCompositeOperation='lighter';g.strokeStyle='#ff62e8';g.fillStyle='rgba(255,83,225,.42)';g.lineWidth=2;g.beginPath();g.arc(18,-1,6,-.9,.9);g.stroke();g.beginPath();g.arc(18,-1,2.8,0,Math.PI*2);g.fill();g.restore()}
+    if(key==='rifle_legendary'){g.strokeStyle='#ffc94a';g.lineWidth=2;g.beginPath();g.moveTo(-8,-7);g.lineTo(2,-7);g.lineTo(7,-4);g.stroke()}
     g.restore();
   }
   function chestModel(chest){
