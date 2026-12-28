@@ -79,9 +79,11 @@ rep("const fx0=W_-54,fy=sy-56;\n btn('fire',fx0,fy,44,'','',null);\n circ(fx0,fy
 "const fx0=W_-52,fy=compactLandscape?H_-104:sy-56,fireR=compactLandscape?36:44;\n btn('fire',fx0,fy,fireR,'','',null);\n circ(fx0,fy,fireR-5,sticks.aim?.fire?'#ff5a36':'rgba(255,90,54,.65)');text('FIRE',fx0,fy,compactLandscape?14:17,'#fff','center');\n btn('heal',W_-42,compactLandscape?H_-188:fy-86,compactLandscape?26:30,P.heal?'Healing':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);\n btn('rel',W_-42,compactLandscape?H_-250:fy-154,compactLandscape?24:28,'Reload','',()=>reload(P));","landscape controls")
 rep("const m=Math.min(120,W_*.28),mx=W_-m-10,my=10,k=m/W;",
 "const m=Math.min(W_>H_?92:120,W_*.28),mx=W_-m-10,my=10,k=m/W;","landscape minimap")
-rep("const WORLD=3000,COUNT=30,TAU=Math.PI*2;","const WORLD=4200,COUNT=30,TAU=Math.PI*2;","expand playable world")
- s,n=re.subn(r'zone\\s*=\\s*\\{x:WORLD/2,y:WORLD/2,r:\\d+,next:\\d+,t:\\d+,closing:false\\};', 'zone={x:WORLD/2,y:WORLD/2,r:1900,next:1480,t:60,closing:false};', s, count=1)
- if not n: raise SystemExit("Could not find initial storm settings")
+import re
+s,n=re.subn(r'const\\s+WORLD\\s*=\\s*\\d+\\s*,\\s*COUNT\\s*=\\s*30\\s*,\\s*TAU\\s*=\\s*Math\\.PI\\s*\\*\\s*2\\s*;', 'const WORLD=4200,COUNT=30,TAU=Math.PI*2;', s, count=1)
+if not n: raise SystemExit("Could not find world-size declaration")
+s,n=re.subn(r'zone\\s*=\\s*\\{x:WORLD/2,y:WORLD/2,r:\\d+,next:\\d+,t:\\d+,closing:false\\};', 'zone={x:WORLD/2,y:WORLD/2,r:1900,next:1480,t:60,closing:false};', s, count=1)
+if not n: raise SystemExit("Could not find initial storm settings")
 s=s.replace("zone.closing=true;zone.t=18;","zone.closing=true;zone.t=32;")
 
 s=s.replace("1-zone.t/18","1-zone.t/32")
