@@ -5,7 +5,6 @@ def rep(old,new,label):
  global s
  if old not in s: raise SystemExit("Missing patch anchor: "+label)
  s=s.replace(old,new,1)
-# Landscape sizing and compact menu for short screens.
 rep("</style>", """@media (orientation:landscape) and (max-height:560px){
 #wrap{height:100dvh;width:100%;border-radius:0}
 #box{max-width:min(520px,76vw);padding:14px 20px}
@@ -64,11 +63,10 @@ rep("if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);rect(l.x-8,l.y-3,16,5
 rep("g.save();g.translate(e.x,e.y);g.rotate(e.a);rect(6,-4,{sniper:36,rocket:30,lmg:32,rifle:30}[e.guns[e.cur].k]||22,e.guns[e.cur].k==='rocket'?12:8,'#222',2);g.restore();",
 "drawWeaponModel(e.guns[e.cur].k,e.x,e.y,e.a,.9);","held weapon model")
 rep("const bw=Math.min(260,W_-24),bx=(W_-bw)/2,by=H_-20;",
-"const compactLandscape=W_>H_&&H_<520;\n const bw=Math.min(compactLandscape?210:260,W_-24),bx=compactLandscape?14:(W_-bw)/2,by=H_-(compactLandscape?14:20);","landscape health bar")
+"const compactLandscape=W_>H_&&H_<520;\n const bw=Math.min(compactLandscape?210:260,W_-24),bx=(W_-bw)/2,by=H_-(compactLandscape?14:20);","landscape health bar")
 rep("const slotW=(bw-8)/2,sy=by-64;","const slotW=(bw-8)/2,sy=by-(compactLandscape?54:64);","landscape slots")
 rep("const fx0=W_-54,fy=sy-56;\n btn('fire',fx0,fy,44,'','',null);\n circ(fx0,fy,39,sticks.aim?.fire?'#ff5a36':'rgba(255,90,54,.65)');text('FIRE',fx0,fy,17,'#fff','center');\n btn('heal',W_-42,fy-86,30,P.heal?'Healing':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);\n btn('rel',W_-42,fy-154,28,'Reload','',()=>reload(P));",
 "const fx0=W_-52,fy=compactLandscape?H_-104:sy-56,fireR=compactLandscape?36:44;\n btn('fire',fx0,fy,fireR,'','',null);\n circ(fx0,fy,fireR-5,sticks.aim?.fire?'#ff5a36':'rgba(255,90,54,.65)');text('FIRE',fx0,fy,compactLandscape?14:17,'#fff','center');\n btn('heal',W_-42,compactLandscape?H_-188:fy-86,compactLandscape?26:30,P.heal?'Healing':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);\n btn('rel',W_-42,compactLandscape?H_-250:fy-154,compactLandscape?24:28,'Reload','',()=>reload(P));","landscape controls")
 rep("const m=Math.min(120,W_*.28),mx=W_-m-10,my=10,k=m/W;",
 "const m=Math.min(W_>H_?92:120,W_*.28),mx=W_-m-10,my=10,k=m/W;","landscape minimap")
 p.write_text(s)
-print("Applied landscape, predictive aiming, 4 new weapons, and unique weapon models.")
