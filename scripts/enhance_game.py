@@ -1,0 +1,74 @@
+from pathlib import Path
+p=Path("index.html")
+s=p.read_text()
+def rep(old,new,label):
+ global s
+ if old not in s: raise SystemExit("Missing patch anchor: "+label)
+ s=s.replace(old,new,1)
+# Landscape sizing and compact menu for short screens.
+rep("</style>", """@media (orientation:landscape) and (max-height:560px){
+#wrap{height:100dvh;width:100%;border-radius:0}
+#box{max-width:min(520px,76vw);padding:14px 20px}
+h1{font-size:2rem}#box p{font-size:13px;margin:5px 0}
+#go{width:auto;min-width:170px;padding:9px 18px;margin-top:6px}
+}
+@media (orientation:portrait){#wrap{height:100dvh}}
+</style>""", "landscape CSS")
+rep("const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3};",
+"""const ODDS={pistol:11,smg:13,shotgun:10,rifle:13,revolver:8,auto:6,lmg:5,sniper:5,rocket:2,pulse:7,burst:7,arc:6,repeater:7};""","weapon odds")
+rep(" rocket:{n:'Rocket',dmg:75,rate:1.1,spd:520,spread:.02,pel:1,mag:2,rel:2.8,life:1.1,col:'#ff5a36',boom:100}};",
+""" rocket:{n:'Rocket',dmg:75,rate:1.1,spd:520,spread:.02,pel:1,mag:2,rel:2.8,life:1.1,col:'#ff5a36',boom:100},
+ pulse:{n:'Pulse Blaster',dmg:22,rate:.24,spd:1180,spread:.018,pel:1,mag:18,rel:1.7,life:.9,col:'#62f0dc'},
+ burst:{n:'Burst Carbine',dmg:13,rate:.48,spd:1080,spread:.045,pel:3,mag:27,rel:1.9,life:.82,col:'#9be66b'},
+ arc:{n:'Arc Caster',dmg:34,rate:.72,spd:760,spread:.09,pel:1,mag:7,rel:2.1,life:.7,col:'#c39bff'},
+ repeater:{n:'Heavy Repeater',dmg:12,rate:.075,spd:980,spread:.11,pel:1,mag:60,rel:3.1,life:.78,col:'#ffcf69'}};""","new weapon definitions")
+rep("side:1});","side:1,vx:0,vy:0,_px:p.x,_py:p.y});","entity velocity")
+rep("function updatePlayer(dt){","""function interceptPoint(target,speed,maxFlight){
+ const rx=target.x-P.x,ry=target.y-P.y,vx=target.vx||0,vy=target.vy||0;
+ const a=vx*vx+vy*vy-speed*speed,b=2*(rx*vx+ry*vy),c=rx*rx+ry*ry;
+ let t=0;
+ if(Math.abs(a)<1e-6){if(Math.abs(b)>1e-6)t=-c/b}
+ else{const disc=b*b-4*a*c;if(disc>=0){const q=Math.sqrt(disc),t1=(-b-q)/(2*a),t2=(-b+q)/(2*a);t=[t1,t2].filter(v=>v>0).sort((m,n)=>m-n)[0]||0}}
+ t=clamp(t||Math.sqrt(c)/speed,0,maxFlight*.92);
+ return{x:target.x+vx*t,y:target.y+vy*t,t};
+}
+function updatePlayer(dt){""","intercept solver")
+rep("if(lock)P.a=Math.atan2(lock.y-P.y,lock.x-P.x);",
+"if(lock){const gun=GUNS[P.guns[P.cur].k],lead=interceptPoint(lock,gun.spd,gun.life);P.a=Math.atan2(lead.y-P.y,lead.x-P.x)}","lead aiming")
+rep(" for(let i=shots.length-1;i>=0;i--){\n  const b=shots[i];",
+" for(const e of ents){if(e.hp>0){e.vx=(e.x-e._px)/Math.max(dt,.001);e.vy=(e.y-e._py)/Math.max(dt,.001);e._px=e.x;e._py=e.y}}\n for(let i=shots.length-1;i>=0;i--){\n  const b=shots[i];","velocity sampling")
+model="""function drawWeaponModel(kind,x,y,angle,size=1){
+ g.save();g.translate(x,y);g.rotate(angle);g.scale(size,size);
+ const body=(x,y,w,h,c)=>rect(x,y,w,h,c,Math.min(3,h/2)),dark='#202a2b',metal='#aebbb5';
+ switch(kind){
+ case'pistol':body(-11,-4,22,8,metal);body(-3,2,7,9,dark);body(7,-2,4,4,'#e5d5a5');break;
+ case'smg':body(-17,-5,30,10,'#596d72');body(-4,4,7,10,dark);body(12,-2,10,4,metal);body(-14,-8,9,3,'#d4a65b');break;
+ case'shotgun':body(-20,-5,37,10,'#8b6542');body(8,-3,19,5,metal);body(-4,4,8,10,dark);break;
+ case'rifle':body(-20,-5,39,10,'#657a66');body(8,-2,18,4,metal);body(-8,4,7,9,dark);body(-17,-9,12,3,'#c7a0ff');break;
+ case'revolver':body(-12,-5,24,10,'#b6a17b');circ(-1,0,5,dark);body(9,-2,7,4,metal);body(-4,4,7,9,dark);break;
+ case'auto':body(-18,-6,34,12,'#8a5360');body(9,-3,19,5,metal);body(-8,5,8,9,dark);circ(-10,0,4,'#dca0a8');break;
+ case'lmg':case'repeater':body(-23,-6,43,12,kind==='lmg'?'#58765d':'#8b7045');body(12,-2,21,5,metal);body(-10,5,8,10,dark);body(-16,-11,18,4,'#d1b46b');break;
+ case'sniper':body(-24,-4,48,8,'#68717f');body(-1,-9,18,4,'#c6d4dc');body(14,-2,23,3,metal);body(-9,4,7,8,dark);break;
+ case'rocket':body(-22,-7,42,14,'#8a493a');body(17,-5,13,10,'#d8d4c5');body(-8,6,9,8,dark);body(-24,-10,6,20,'#d9a04a');break;
+ case'pulse':body(-19,-6,36,12,'#285d63');body(10,-3,17,6,'#62f0dc');body(-7,5,8,9,dark);circ(0,0,4,'#a9fff5');break;
+ case'burst':body(-21,-5,40,10,'#56704c');body(10,-2,18,4,'#b6c7a1');body(-9,4,8,9,dark);body(-15,-9,12,3,'#9be66b');break;
+ case'arc':body(-17,-7,34,14,'#51436f');body(8,-4,18,8,'#c39bff');body(-7,6,8,9,dark);circ(0,0,5,'#e6d7ff');break;
+ default:body(-15,-4,30,8,metal);body(-4,3,7,8,dark);
+ }
+ g.restore();
+}
+function draw(){"""
+rep("function draw(){",model,"weapon model renderer")
+rep("if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);rect(l.x-8,l.y-3,16,5,'#222',1);rect(l.x-7,l.y,5,7,'#222',1)}",
+"if(l.type==='gun'){circ(l.x,l.y,15,'rgba(0,0,0,.28)');drawWeaponModel(l.gun.k,l.x,l.y,-.18,.72)}","weapon pickup model")
+rep("g.save();g.translate(e.x,e.y);g.rotate(e.a);rect(6,-4,{sniper:36,rocket:30,lmg:32,rifle:30}[e.guns[e.cur].k]||22,e.guns[e.cur].k==='rocket'?12:8,'#222',2);g.restore();",
+"drawWeaponModel(e.guns[e.cur].k,e.x,e.y,e.a,.9);","held weapon model")
+rep("const bw=Math.min(260,W_-24),bx=(W_-bw)/2,by=H_-20;",
+"const compactLandscape=W_>H_&&H_<520;\n const bw=Math.min(compactLandscape?210:260,W_-24),bx=compactLandscape?14:(W_-bw)/2,by=H_-(compactLandscape?14:20);","landscape health bar")
+rep("const slotW=(bw-8)/2,sy=by-64;","const slotW=(bw-8)/2,sy=by-(compactLandscape?54:64);","landscape slots")
+rep("const fx0=W_-54,fy=sy-56;\n btn('fire',fx0,fy,44,'','',null);\n circ(fx0,fy,39,sticks.aim?.fire?'#ff5a36':'rgba(255,90,54,.65)');text('FIRE',fx0,fy,17,'#fff','center');\n btn('heal',W_-42,fy-86,30,P.heal?'Healing':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);\n btn('rel',W_-42,fy-154,28,'Reload','',()=>reload(P));",
+"const fx0=W_-52,fy=compactLandscape?H_-104:sy-56,fireR=compactLandscape?36:44;\n btn('fire',fx0,fy,fireR,'','',null);\n circ(fx0,fy,fireR-5,sticks.aim?.fire?'#ff5a36':'rgba(255,90,54,.65)');text('FIRE',fx0,fy,compactLandscape?14:17,'#fff','center');\n btn('heal',W_-42,compactLandscape?H_-188:fy-86,compactLandscape?26:30,P.heal?'Healing':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);\n btn('rel',W_-42,compactLandscape?H_-250:fy-154,compactLandscape?24:28,'Reload','',()=>reload(P));","landscape controls")
+rep("const m=Math.min(120,W_*.28),mx=W_-m-10,my=10,k=m/W;",
+"const m=Math.min(W_>H_?92:120,W_*.28),mx=W_-m-10,my=10,k=m/W;","landscape minimap")
+p.write_text(s)
+print("Applied landscape, predictive aiming, 4 new weapons, and unique weapon models.")
