@@ -4,11 +4,11 @@ export function createRenderer(ctx) {
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
   // Weapon art uses distinct atlas cells; the Exotic Arc Caster shares the arc silhouette and adds its own energy overlay.
-  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
-  const itemCells = {commonChest:[256,480],rareChest:[512,480],med:[256,640],armor:[512,640],grenade:[768,640]};
-  function drawAtlasItem(kind,x,y,w,h){const p=itemCells[kind];if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p)ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);}
+  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],rifle_legendary:[3,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
+  const itemCells = {commonChest:[256,480,160],rareChest:[512,480,160],med:[256,640,128],armor:[512,640,128],grenade:[768,640,128]};
+  function drawAtlasItem(kind,x,y,w,h){const p=itemCells[kind];if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p)ctx.g.drawImage(spriteAtlas,p[0],p[1],256,p[2],x-w/2,y-h/2,w,h);}
   function gunModel(gun,x,y,angle=0,ground=false){
-    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=rawKey==='arc_exotic'?'arc_exotic':(defs[rawKey]?.model||rawKey),shapeKey=key==='arc_exotic'?'arc':key,g=ctx.g,s=ground?.72:1;
+    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey),shapeKey=key==='arc_exotic'?'arc':key==='rifle_legendary'?'rifle':key,g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const cell=weaponCells[key]||weaponCells.pistol;
