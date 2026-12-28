@@ -8,6 +8,8 @@ export function createInputSystem(ctx) {
     if (ev.ctrlKey || ev.metaKey) return;
     keys[ev.code] = true;
     if (ctx.state !== 'play') return;
+    if (ev.code === 'F2') { ev.preventDefault(); ctx.toggleSpawnMenu?.(); return; }
+    if (ev.code === 'Escape') { ctx.toggleSpawnMenu?.(false); return; }
     if (ev.code.startsWith('Arrow') || ev.code === 'Space') ev.preventDefault();
     if (ev.code === 'KeyH') ctx.startHeal(ctx.P);
     if (ev.code === 'KeyQ') ctx.swap(ctx.P);

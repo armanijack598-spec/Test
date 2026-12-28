@@ -13,6 +13,7 @@ import { createSimulationSystem } from "./systems/simulation.js";
 import { createPlayerSystem } from "./systems/player.js";
 import { createInventorySystem } from "./systems/inventory.js";
 import { bootGame } from "./systems/lifecycle.js";
+import { createSpawnMenu } from "./systems/dev-menu.js";
 
 export let W_,H_,dpr,P,ents,bushes,loot,shots,fx,feed,zone,state='menu',cam={x:W/2,y:W/2},scale=1,zoom=1,time=0;
 
@@ -81,12 +82,23 @@ function end(win,place){match.end(win,place)}
 
 const inputContext={
   cv, get state(){return state}, get P(){return P}, get time(){return time}, get W_(){return W_},
-  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun
+  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun, toggleSpawnMenu:()=>spawnMenu?.toggle()
 };
 const renderer=createRenderer(renderContext);
 const draw=renderer.draw;
 const input=createInputSystem(inputContext);
 const inventory=createInventorySystem({get loot(){return loot},dist});
+const spawnMenu=createSpawnMenu({
+  wrap:document.getElementById("wrap"), get state(){return state}, get P(){return P},
+  GUNS, RARITIES, BASE_GUNS, gun,
+  spawnGun(id){const p=spawnPoint();loot.push({...p,type:"gun",gun:gun(id),rarity:GUNS[id]?.rarity||"common",fromDevMenu:true});},
+  spawnLoot(type){const p=spawnPoint();loot.push({...p,type,fromDevMenu:true});},
+  spawnChest(rare){const p=spawnPoint();const c={...p,type:"chest",rare,opened:false,fromDevMenu:true};chests.push(c);loot.push(c);},
+  spawnBot(){const p=spawnPoint();const names=["Test Bot","Spawn Bot","Practice Bot"];ents.push({...p,r:16,hp:100,armor:0,meds:0,guns:[gun("pistol")],cur:0,cd:0,rel:0,heal:0,a:rnd(0,TAU),kills:0,bot:true,name:names[ents.length%names.length],col:"#62b6ff",think:0,strafe:1,goal:null,skill:.55,seen:0,stuck:0,side:1});},
+  spawnCrate(){const p=spawnPoint();const s=54;addWall({x:p.x-s/2,y:p.y-s/2,w:s,h:s,crate:1});},
+  spawnBush(){const p=spawnPoint();bushes.push({...p,r:42});}
+});
+function spawnPoint(){const a=rnd(0,TAU),d=rnd(72,112);return{x:clamp(P.x+Math.cos(a)*d,35,W-35),y:clamp(P.y+Math.sin(a)*d,35,W-35)}}
 
 const playerSystem=createPlayerSystem({
   GUNS,dist,hidden,sight,move,fire,cam,
@@ -114,5 +126,5 @@ const update=simulation.update;
 
 
 bootGame({go:document.getElementById('go'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,draw,get buttons(){return renderer.buttons},openChest};
+window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
 
