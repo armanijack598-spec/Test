@@ -23,9 +23,10 @@ export function createRenderer(ctx) {
     const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
     const cell=weaponCells[key]||weaponCells[defs[key]?.model]||weaponCells.pistol;
     if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
-    const g=ctx.g,scale=ground?.72:1;
+    // Held weapons should stay close to the character's body scale, not dominate it.
+    const width=ground?42:40,height=ground?27:25;
     g.save();g.translate(x,y);g.rotate(angle);
-    g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-34*scale,-22*scale,68*scale,44*scale);
+    g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-width/2,-height/2,width,height);
     g.restore();
   }
   function chestModel(chest){
