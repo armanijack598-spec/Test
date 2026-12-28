@@ -3,9 +3,10 @@ export function createRenderer(ctx) {
   // Sprite loading is browser-only; keep the renderer importable in Node smoke tests.
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
-  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[2,0],rifle:[3,0],shotgun:[0,1],auto:[3,1],rocket:[2,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
+  // Coordinates are atlas cells (256×160). Rocket uses the launcher cell in row 2, column 2; SMG and rifle use their matching silhouettes.
+  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[3,0],rifle:[2,0],shotgun:[0,1],rocket:[1,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
   function gunModel(gun,x,y,angle=0,ground=false){
-    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=defs[rawKey]?.model||rawKey,g=ctx.g,s=ground?.72:1;
+    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=rawKey==='arc_exotic'?'arc_exotic':(defs[rawKey]?.model||rawKey),shapeKey=key==='arc_exotic'?'arc':key,g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const cell=weaponCells[key]||weaponCells.pistol;
@@ -20,11 +21,11 @@ export function createRenderer(ctx) {
       }
     }
     else {const body=(w,h)=>{g.fillStyle=metal;g.strokeStyle=edge;g.lineWidth=2;g.beginPath();g.roundRect(-w/2,-h/2,w,h,2);g.fill();g.stroke()};
-      if(key==='pistol'||key==='revolver'){body(key==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(key==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
-      else if(key==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
-      else if(key==='shotgun'||key==='auto'){body(31,8);rect(4,-3,19,2,accent,1);rect(-4,2,8,10,metal,2);rect(11,2,8,3,accent,1)}
-      else if(key==='rifle'||key==='lmg'){body(key==='lmg'?36:31,8);rect(5,-3,20,2,accent,1);rect(-5,2,7,10,metal,2);rect(-14,-5,9,3,accent,1)}
-      else if(key==='sniper'){body(40,6);rect(5,-3,25,2,accent,1);rect(-5,-7,10,3,'#7d8b8a',1);rect(-9,2,8,9,metal,2)}
+      if(shapeKey==='pistol'||shapeKey==='revolver'){body(shapeKey==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(shapeKey==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
+      else if(shapeKey==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
+      else if(shapeKey==='shotgun'||shapeKey==='auto'){body(31,8);rect(4,-3,19,2,accent,1);rect(-4,2,8,10,metal,2);rect(11,2,8,3,accent,1)}
+      else if(shapeKey==='rifle'||shapeKey==='lmg'){body(shapeKey==='lmg'?36:31,8);rect(5,-3,20,2,accent,1);rect(-5,2,7,10,metal,2);rect(-14,-5,9,3,accent,1)}
+      else if(shapeKey==='sniper'){body(40,6);rect(5,-3,25,2,accent,1);rect(-5,-7,10,3,'#7d8b8a',1);rect(-9,2,8,9,metal,2)}
       else {body(30,9);rect(1,-5,14,3,accent,2);rect(7,3,9,3,accent,2);circ(-11,0,3,accent)}
     }
     g.restore();
