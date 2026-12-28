@@ -1,5 +1,5 @@
 export function createCombatSystem(ctx) {
-  const HEAL = 1.4;
+  const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
   function reload(e) { const w = e.guns[e.cur]; if (!e.rel && w.ammo < ctx.GUNS[w.k].mag) e.rel = ctx.GUNS[w.k].rel; }
   function fire(e) {
     const w = e.guns[e.cur], s = ctx.GUNS[w.k];
@@ -8,15 +8,16 @@ export function createCombatSystem(ctx) {
     e.cd = s.rate; w.ammo--; e.seen = 1;
     for (let i = 0; i < s.pel; i++) {
       const a = e.a + ctx.rnd(-s.spread, s.spread), v = s.spd * ctx.rnd(.92, 1.08);
-      ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1), own: e, col: s.col, boom: s.boom });
+      const crit = ctx.rnd(0, 1) < (s.critChance ?? .08);
+      ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1) * (crit ? CRIT_MULTIPLIER : 1), crit, own: e, col: s.col, boom: s.boom });
     }
   }
   function startHeal(e) { if (e.meds > 0 && e.hp < 100 && !e.heal) e.heal = HEAL; }
   function swap(e) { if (e.guns.length > 1) { e.cur ^= 1; e.rel = 0; e.cd = Math.min(Math.max(e.cd, .12), .4); } }
-  function hurt(e, d, by) {
+  function hurt(e, d, by, crit = false) {
     if (e.hp <= 0) return;
     const displayedDamage = Math.max(0, Math.round(d));
-    if (by && displayedDamage > 0) ctx.fx.push({ x: e.x, y: e.y - e.r - 8, vx: ctx.rnd(-10, 10), vy: -34, t: .9, col: '#fff2a8', damageText: String(displayedDamage) });
+    if (by && displayedDamage > 0) ctx.fx.push({ x: e.x, y: e.y - e.r - 8, vx: ctx.rnd(-10, 10), vy: -34, t: .9, col: crit ? '#ffe66d' : '#fff2a8', damageText: crit ? `CRIT ${displayedDamage}` : String(displayedDamage) });
     if (by) { const a = Math.min(e.armor, d * .6); e.armor -= a; d -= a; e.hurtBy = by; e.hurtT = 3; }
     e.hp -= d;
     if (e.hp <= 0) {
@@ -29,7 +30,7 @@ export function createCombatSystem(ctx) {
     }
   }
   function explode(b) {
-    for (const e of ctx.ents) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (e !== b.own && e.hp > 0 && d < b.boom) hurt(e, b.dmg * (1 - d / b.boom * .6), b.own); }
+    for (const e of ctx.ents) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (e !== b.own && e.hp > 0 && d < b.boom) hurt(e, b.dmg * (1 - d / b.boom * .6), b.own, b.crit); }
     for (let i = 0; i < 30; i++) ctx.fx.push({ x: b.x, y: b.y, vx: ctx.rnd(-280, 280), vy: ctx.rnd(-280, 280), t: ctx.rnd(.15, .4), col: i % 2 ? '#ffb13d' : '#ff5a36' });
   }
   return { HEAL, reload, fire, startHeal, swap, hurt, explode };
