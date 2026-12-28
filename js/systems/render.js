@@ -1,8 +1,17 @@
 export function createRenderer(ctx) {
   let buttons=[];
   // The current art pack is the user's 1536×1024 labeled atlas, not the legacy 4×3 sheet.
-  const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
-  if (spriteAtlas) spriteAtlas.src = './assets/last-circle-atlas.png';
+  let spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
+  let usingNewAtlas = true;
+  if (spriteAtlas) {
+    spriteAtlas.onerror = () => {
+      // Keep the game drawable until the new PNG is added to assets/.
+      usingNewAtlas = false;
+      spriteAtlas.onerror = null;
+      spriteAtlas.src = './assets/last-circle-sprites.png';
+    };
+    spriteAtlas.src = './assets/last-circle-atlas.png';
+  }
   // Source rectangles are pixel coordinates from sprite-map.json. Legendary Rifle and Exotic Arc Caster
   // use their dedicated neighboring tiles; the mapper export did not include separate keys for those two.
   const spriteCells = {
@@ -15,21 +24,31 @@ export function createRenderer(ctx) {
     med:[638,547,161,137], armor:[942,537,114,146], grenade:[1222,543,116,141],
     crate:[58,793,172,147], bush:[318,798,171,144]
   };
+  const legacyWeaponCells = {pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],rifle_legendary:[3,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
+  const legacyItemCells = {commonChest:[256,480],rareChest:[512,480],med:[256,640],armor:[512,640],grenade:[768,640]};
   function drawAtlasItem(kind,x,y,w,h){
-    const p=spriteCells[kind];
-    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p){
-      ctx.g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],x-w/2,y-h/2,w,h);
+    if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
+    if(usingNewAtlas){
+      const p=spriteCells[kind];
+      if(p)ctx.g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],x-w/2,y-h/2,w,h);
+    }else{
+      const p=legacyItemCells[kind];
+      if(p)ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);
     }
   }
   function gunModel(gun,x,y,angle=0,ground=false){
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
     const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
-    const p=spriteCells[key]||spriteCells.pistol;
     if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
     const g=ctx.g,scale=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);
-    // Crop the mapped tile itself, including its distinct rarity frame, from the new atlas.
-    g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-42*scale,-27*scale,84*scale,54*scale);
+    if(usingNewAtlas){
+      const p=spriteCells[key]||spriteCells.pistol;
+      g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-42*scale,-27*scale,84*scale,54*scale);
+    }else{
+      const cell=legacyWeaponCells[key]||legacyWeaponCells[defs[key]?.model]||legacyWeaponCells.pistol;
+      g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-34*scale,-22*scale,68*scale,44*scale);
+    }
     g.restore();
   }
   function chestModel(chest){
