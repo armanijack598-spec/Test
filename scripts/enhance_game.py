@@ -1,7 +1,7 @@
 from pathlib import Path
 p=Path("index.html")
 s=p.read_text()
-print("STORM_DIAGNOSTICS", [line for line in s.splitlines() if any(k in line for k in ("zone.t","zone.phase","shrinking","zone.from","zone.to","SHRINK","ZR","z.t"))][:40])
+
 def rep(old,new,label):
  global s
  if old not in s: raise SystemExit("Missing patch anchor: "+label)
@@ -85,15 +85,6 @@ s,n=re.subn(r'const\s+W\s*=\s*\d+\s*,\s*N\s*=\s*30\s*,\s*TAU\s*=\s*Math\.PI\s*\*
 if not n: raise SystemExit("Could not find map-size declaration")
 s,n=re.subn(r'zone\s*=\s*\{x:W/2,y:W/2,r:W\*\.75,from:null,to:null,phase:0,t:\d+,shrinking:false\};', 'zone={x:W/2,y:W/2,r:W*.75,from:null,to:null,phase:0,t:60,shrinking:false};', s, count=1)
 if not n: raise SystemExit("Could not find initial storm settings")
-if not n: raise SystemExit("Could not find initial storm settings")
-s=s.replace("zone.closing=true;zone.t=18;","zone.closing=true;zone.t=32;")
-
-s=s.replace("1-zone.t/18","1-zone.t/32")
-
-s=s.replace("rand(-260,260)","rand(-360,360)")
-
-s=s.replace("zone.next=Math.max(45,zone.r*.58);zone.t=15","zone.next=Math.max(90,zone.r*.68);zone.t=38")
-
 p.write_text(s)
 
 # Add rarity variants and chest-driven loot to the restored game.
