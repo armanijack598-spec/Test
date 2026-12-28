@@ -1,15 +1,29 @@
-# Last Circle — original build
+# Last Circle — original game, modular project
 
-The repository source is the modular project archive `Last_Circle_Modular.zip`. GitHub Actions extracts it into a clean deployment directory, validates the JavaScript ES modules, and publishes the unpacked original game to GitHub Pages.
+This repository now contains the original Last Circle build rather than the separate stylized rebuild. The existing canvas presentation, game rules, bots, touch and keyboard controls, weapon/chest loot, and HUD are retained.
 
-This replaces the separate stylized rebuild that previously occupied this repository. The deployed game retains the original visual presentation and gameplay.
+## Project layout
 
-To work with the individual source files, download and extract `Last_Circle_Modular.zip`. The project contains `index.html`, `css/style.css`, `js/config.js`, `js/math.js`, `js/game.js`, and focused modules under `js/systems/`.
+- `index.html` — page shell and game mount points
+- `css/style.css` — responsive layout and menu styling
+- `js/config.js` — arena constants, weapon definitions, rarity data, and loot odds
+- `js/math.js` — shared math helpers
+- `js/systems/world.js` — arena wall grid, collision checks, and free-position sampling
+- `js/systems/loot.js` — weapon pickup and rarity selection helpers
+- `js/systems/canvas.js` — canvas drawing primitives
+- `js/game.js` — game loop and integration: simulation, bots, input, HUD, and rendering
+- `.github/workflows/deploy-pages.yml` — syntax validation and GitHub Pages deployment
 
-Run locally from the extracted folder with:
+## Run locally
+
+ES modules must be served over HTTP rather than opened as `file://`. From this directory run:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open http://localhost:8000. ES modules require an HTTP server; opening the page directly as `file://` will not work.
+Then open `http://localhost:8000`.
+
+## Deployment
+
+Pushing to `main` runs JavaScript syntax checks and deploys the root site to GitHub Pages. The workflow can also be started manually from the Actions tab.

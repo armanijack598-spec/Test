@@ -27,18 +27,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Extract modular project
-        run: |
-          mkdir site
-          unzip -q Last_Circle_Modular.zip -d site
       - name: Validate JavaScript modules
-        working-directory: site
         run: npm run check
-      - name: Verify site entry point
-        working-directory: site
+      - name: Verify site entry point and module references
         run: |
           test -s index.html
           grep -q 'type="module" src="./js/game.js"' index.html
+          test -s js/config.js
           test -s js/systems/world.js
           test -s js/systems/canvas.js
           test -s js/systems/loot.js
@@ -47,7 +42,7 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: .
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

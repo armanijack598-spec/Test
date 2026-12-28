@@ -1,0 +1,7 @@
+export function createLootTools(GUNS, RARITIES, ODDS, rnd) {
+  const gun=k=>({k,ammo:GUNS[k].mag});
+  function pickGun(){let r=Math.random()*100;for(const k in ODDS)if((r-=ODDS[k])<0)return k;return'pistol'}
+  function rarityPick(){const n=Math.random();return n<.50?RARITIES[0]:n<.76?RARITIES[1]:n<.91?RARITIES[2]:n<.98?RARITIES[3]:RARITIES[4]}
+  function rarityGun(k,r){const id=k+'_'+r.id;return GUNS[id]?id:k}
+  return {gun,pickGun,rarityPick,rarityGun};
+}

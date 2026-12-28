@@ -1,0 +1,14 @@
+
+/* Layout: full-screen canvas, HUD drawn over it, one centered card for menu and results */
+:root{--ink:#10201c;--panel:#f3f1e4;--text:#17261f;--hot:#ff5a36;--storm:#7b4dff;color-scheme:dark}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--panel);font-family:"Space Grotesk",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+#wrap{position:relative;height:100%;border-radius:12px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,20,17,.72);padding:16px;overflow:auto}
+#box{background:var(--panel);color:var(--text);border-radius:10px;padding:24px;max-width:360px;width:100%;margin:auto}
+h1{margin:0 0 8px;font-size:2.4rem;line-height:1;letter-spacing:-.03em}
+p{margin:8px 0;line-height:1.45}
+button{font:inherit;font-weight:700;font-size:1.1rem;background:var(--hot);color:#1b0c07;border:0;border-radius:8px;padding:12px 20px;width:100%;margin-top:12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--storm);outline-offset:2px}
+

@@ -1,0 +1,8 @@
+{
+  "name": "last-circle-original",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check js/game.js && node --check js/config.js && node --check js/math.js && node --check js/systems/world.js && node --check js/systems/canvas.js && node --check js/systems/loot.js"
+  }
+}
