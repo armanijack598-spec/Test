@@ -24,7 +24,7 @@ export function createSimulationSystem(ctx) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (ctx.hitsWall(b.x, b.y, 2)) { dead = true; ctx.fx.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: .15, col: '#fff' }); break; }
         for (const e of ctx.ents) if (e !== b.own && e.hp > 0 && Math.hypot(e.x - b.x, e.y - b.y) < e.r) {
-          if (!b.boom) ctx.hurt(e, b.dmg, b.own);
+          if (!b.boom) ctx.hurt(e, b.dmg, b.own, b.crit);
           dead = true; ctx.fx.push({ x: b.x, y: b.y, vx: ctx.rnd(-60, 60), vy: ctx.rnd(-60, 60), t: .25, col: '#fff' }); break;
         }
       }
