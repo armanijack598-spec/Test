@@ -13,7 +13,8 @@ export const GUNS={
  arc:{n:'Arc Caster',dmg:34,rate:.72,spd:760,spread:.09,pel:1,mag:7,rel:2.1,life:.7,col:'#c39bff'},
  arc_exotic:{n:'Exotic Arc Caster',dmg:52,rate:.65,spd:820,spread:.06,pel:1,mag:9,rel:1.9,life:.8,col:'#ff8cf4',boom:118,exotic:true}};
 export const RARITIES=[{id:'common',label:'Common',color:'#aeb4b8',mult:1},{id:'uncommon',label:'Uncommon',color:'#55c878',mult:1.08},{id:'rare',label:'Rare',color:'#4e9cff',mult:1.16},{id:'epic',label:'Epic',color:'#b46bfa',mult:1.25},{id:'legendary',label:'Legendary',color:'#f5bd45',mult:1.35}];
-export const BASE_GUNS=Object.keys(GUNS);
+// Exotic weapons are standalone items and must not receive standard rarity variants.
+export const BASE_GUNS=Object.keys(GUNS).filter(k=>!GUNS[k].exotic);
 for(const k of BASE_GUNS){const base=GUNS[k];for(const r of RARITIES){const id=k+'_'+r.id;GUNS[id]={...base,n:base.n+' · '+r.label,col:r.color,dmg:Math.round(base.dmg*r.mult),rarity:r.id,model:k}}}
 GUNS.arc_exotic.rarity='exotic';GUNS.arc_exotic.model='arc';
 export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,arc:6};
