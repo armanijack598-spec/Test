@@ -39,12 +39,10 @@ rep("if(lock)P.a=Math.atan2(lock.y-P.y,lock.x-P.x);",
   const dx=lock.x-P.x,dy=lock.y-P.y,dist=Math.hypot(dx,dy);
   const rangeFade=1-clamp((dist-360)/760,0,1);
   const delta=Math.atan2(Math.sin(desired-P.a),Math.cos(desired-P.a));
-  const cone=1.12+0.34*rangeFade;
-  if(Math.abs(delta)<cone){
-   const strength=(0.32+0.60*rangeFade)*(1-Math.abs(delta)/cone*.24);
-   const maxTurn=(4.2+7.8*rangeFade)*dt;
-   P.a+=clamp(delta*strength,-maxTurn,maxTurn);
-  }
+  const cone=1.55+0.20*rangeFade;
+  const strength=(0.82+0.16*rangeFade)*(1-Math.min(1,Math.abs(delta)/Math.PI)*.12);
+  const maxTurn=(8.5+4.5*rangeFade)*dt;
+  P.a+=clamp(delta*strength,-maxTurn,maxTurn);
  }""","Fortnite-style soft aim tracking")
 rep(" for(let i=shots.length-1;i>=0;i--){\n  const b=shots[i];",
 " for(const e of ents){if(e.hp>0){e.vx=(e.x-e._px)/Math.max(dt,.001);e.vy=(e.y-e._py)/Math.max(dt,.001);e._px=e.x;e._py=e.y}}\n for(let i=shots.length-1;i>=0;i--){\n  const b=shots[i];","velocity sampling")
