@@ -70,7 +70,7 @@ model="""function drawWeaponModel(kind,x,y,angle,size=1){
 function draw(){"""
 rep("function draw(){",model,"weapon model renderer")
 rep("if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);rect(l.x-8,l.y-3,16,5,'#222',1);rect(l.x-7,l.y,5,7,'#222',1)}",
-"if(l.type==='gun'){circ(l.x,l.y,15,'rgba(0,0,0,.28)');drawWeaponModel(l.gun.k,l.x,l.y,-.18,.72)}","weapon pickup model")
+"if(l.type==='chest'){rect(l.x-13,l.y-10,26,20,l.rare?'#a84fc7':'#9a6332',4);rect(l.x-13,l.y-2,26,4,l.rare?'#f2b8ff':'#e1b56e',1);circ(l.x,l.y,3,'#f8e9b0')}else if(l.type==='gun'){circ(l.x,l.y,16,GUNS[l.gun.k].col);drawWeaponModel(l.gun.k,l.x,l.y,-.18,.72)}","weapon and chest pickup models")
 rep("g.save();g.translate(e.x,e.y);g.rotate(e.a);rect(6,-4,{sniper:36,rocket:30,lmg:32,rifle:30}[e.guns[e.cur].k]||22,e.guns[e.cur].k==='rocket'?12:8,'#222',2);g.restore();",
 "drawWeaponModel(e.guns[e.cur].k,e.x,e.y,e.a,.9);","held weapon model")
 rep("const bw=Math.min(260,W_-24),bx=(W_-bw)/2,by=H_-20;",
@@ -127,22 +127,32 @@ let __chestsInitialized=false;
 function __spawnLastCircleChests(){
  if(__chestsInitialized)return;
  __chestsInitialized=true;
- for(let i=0;i<44;i++)__lastCircleChests.push({x:rand(180,WORLD-180),y:rand(180,WORLD-180),opened:false,rare:false});
- __lastCircleChests.push({x:rand(300,WORLD-300),y:rand(300,WORLD-300),opened:false,rare:true});
+ for(let i=0;i<44;i++){const __c={x:rand(180,W-180),y:rand(180,W-180),opened:false,rare:false};__c.marker={type:'chest',x:__c.x,y:__c.y,rare:false};__lastCircleChests.push(__c);loot.push(__c.marker);}
+ const __rare={x:rand(300,W-300),y:rand(300,W-300),opened:false,rare:true};__rare.marker={type:'chest',x:__rare.x,y:__rare.y,rare:true};__lastCircleChests.push(__rare);loot.push(__rare.marker);
 }
 function __dropChestGun(x,y,key,rarity){
  const __r=rarity||__pickChestRarity();
  const __variant=key+'_'+__r.id;
  loot.push({type:'gun',x:x+rand(-24,24),y:y+rand(-24,24),
-  gun:{k:__variant,ammo:GUNS[__variant].mag,rarity:__r.id},rarity:__r.id});
+  gun:{k:__variant,ammo:GUNS[__variant].mag,rarity:__r.id},rarity:__r.id,fromChest:true});
 }
 const __originalUpdatePlayer=updatePlayer;
 updatePlayer=function(dt){
  __spawnLastCircleChests();
  __originalUpdatePlayer(dt);
+ for(let __i=loot.length-1;__i>=0;__i--){
+  const __l=loot[__i];
+  if(__l.type!=='gun'||!__l.gun||__l.fromChest||__l._rarityDone)continue;
+  __l._rarityDone=true;
+  if(Math.random()<.68){loot.splice(__i,1);continue;}
+  const __base=__l.gun.k.replace(/_(common|uncommon|rare|epic|legendary)$/,'');
+  const __r=__pickChestRarity(),__variant=__base+'_'+__r.id;
+  if(GUNS[__variant]){__l.gun.k=__variant;__l.gun.rarity=__r.id;__l.rarity=__r.id;}
+ }
  for(const __c of __lastCircleChests){
   if(__c.opened||Math.hypot(P.x-__c.x,P.y-__c.y)>42)continue;
   __c.opened=true;
+  const __markerIndex=loot.indexOf(__c.marker);if(__markerIndex>=0)loot.splice(__markerIndex,1);
   if(__c.rare){
    __dropChestGun(__c.x,__c.y,'arc',{id:'exotic',label:'Exotic',color:'#ff8cf4',mult:1.48});
    __dropChestGun(__c.x,__c.y,'pulse',__RARITIES[4]);
