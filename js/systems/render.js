@@ -3,13 +3,22 @@ export function createRenderer(ctx) {
   // Sprite loading is browser-only; keep the renderer importable in Node smoke tests.
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
-  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[2,0],rifle:[3,0],shotgun:[0,1],auto:[1,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],rocket:[3,1],arc_exotic:[3,2]};
+  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[2,0],rifle:[3,0],shotgun:[0,1],auto:[3,1],rocket:[2,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
   function gunModel(gun,x,y,angle=0,ground=false){
-    const g=ctx.g,key=gun.model||gun.k||'pistol',s=ground?.72:1;
+    const rawKey=gun.k||gun.model||'pistol',key=weaponCells[rawKey]?rawKey:(gun.model||rawKey),g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const cell=weaponCells[key]||weaponCells.pistol;
-    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-25,-17,50,34);
+    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth){
+      g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-25,-17,50,34);
+      if(key==='arc_exotic'){
+        // Exotic arc caster keeps the arc silhouette but gains its own energy treatment.
+        g.save();g.globalCompositeOperation='lighter';g.strokeStyle='#ff62e8';g.fillStyle='rgba(255,83,225,.42)';g.lineWidth=2.2;
+        g.beginPath();g.arc(12,-1,7,-.9,.9);g.stroke();g.beginPath();g.arc(12,-1,3.5,0,Math.PI*2);g.fill();
+        g.strokeStyle='#ffd0fb';g.lineWidth=1.5;g.beginPath();g.moveTo(5,-8);g.lineTo(9,-4);g.lineTo(5,0);g.lineTo(10,4);g.lineTo(7,8);g.stroke();
+        g.restore();
+      }
+    }
     else {const body=(w,h)=>{g.fillStyle=metal;g.strokeStyle=edge;g.lineWidth=2;g.beginPath();g.roundRect(-w/2,-h/2,w,h,2);g.fill();g.stroke()};
       if(key==='pistol'||key==='revolver'){body(key==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(key==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
       else if(key==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
