@@ -22,7 +22,8 @@ export function createRenderer(ctx) {
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
     const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
     const cell=weaponCells[key]||weaponCells[defs[key]?.model]||weaponCells.pistol;
-    if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
+    const g=ctx.g;
+    if(!g||!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
     // Held weapons should stay close to the character's body scale, not dominate it.
     const width=ground?42:40,height=ground?27:25;
     g.save();g.translate(x,y);g.rotate(angle);
