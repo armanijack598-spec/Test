@@ -80,11 +80,16 @@ rep("const fx0=W_-54,fy=sy-56;\n btn('fire',fx0,fy,44,'','',null);\n circ(fx0,fy
 rep("const m=Math.min(120,W_*.28),mx=W_-m-10,my=10,k=m/W;",
 "const m=Math.min(W_>H_?92:120,W_*.28),mx=W_-m-10,my=10,k=m/W;","landscape minimap")
 rep("const WORLD=3000,COUNT=30,TAU=Math.PI*2;","const WORLD=4200,COUNT=30,TAU=Math.PI*2;","expand playable world")
-rep("zone={x:WORLD/2,y:WORLD/2,r:1350,next:1050,t:24,closing:false};","zone={x:WORLD/2,y:WORLD/2,r:1900,next:1480,t:60,closing:false};","larger initial safe zone and longer first phase")
-rep("zone.closing=true;zone.t=18;","zone.closing=true;zone.t=32;","slower storm closing phase")
-rep("let k=clamp(1-zone.t/18,0,1);","let k=clamp(1-zone.t/32,0,1);","smooth extended storm movement")
-rep("rand(-260,260)","rand(-360,360)","scale storm movement for larger map")
-rep("zone.next=Math.max(45,zone.r*.58);zone.t=15","zone.next=Math.max(90,zone.r*.68);zone.t=38","longer storm pauses and gentler circle shrink")
+ s,n=re.subn(r'zone\\s*=\\s*\\{x:WORLD/2,y:WORLD/2,r:\\d+,next:\\d+,t:\\d+,closing:false\\};', 'zone={x:WORLD/2,y:WORLD/2,r:1900,next:1480,t:60,closing:false};', s, count=1)
+ if not n: raise SystemExit("Could not find initial storm settings")
+s=s.replace("zone.closing=true;zone.t=18;","zone.closing=true;zone.t=32;")
+
+s=s.replace("1-zone.t/18","1-zone.t/32")
+
+s=s.replace("rand(-260,260)","rand(-360,360)")
+
+s=s.replace("zone.next=Math.max(45,zone.r*.58);zone.t=15","zone.next=Math.max(90,zone.r*.68);zone.t=38")
+
 p.write_text(s)
 
 # Add rarity variants and chest-driven loot to the restored game.
