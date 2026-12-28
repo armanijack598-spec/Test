@@ -1,4 +1,8 @@
 export function createSpawnMenu(ctx) {
+  if(!ctx.wrap||typeof document.createElement!=="function")return{toggle(){},close(){},items:[]};
+  const trigger=document.createElement("button");
+  trigger.id="spawn-toggle";trigger.type="button";trigger.textContent="DEV";trigger.setAttribute("aria-label","Open developer spawn menu");
+  ctx.wrap.appendChild(trigger);
   const root=document.createElement("section");
   root.id="spawn-menu";
   root.setAttribute("aria-label","Developer spawn menu");
@@ -30,7 +34,8 @@ export function createSpawnMenu(ctx) {
   function close(){root.classList.remove("open")}
   function toggle(force){if(ctx.state!=="play")return;const open=typeof force==="boolean"?force:!root.classList.contains("open");root.classList.toggle("open",open);if(open){search.focus();render()}}
   root.querySelector(".spawn-close").addEventListener("click",close);
+  trigger.addEventListener("click",()=>toggle());
   search.addEventListener("input",render);
   render();
-  return {toggle,close,root,items};
+  return {toggle,close,root,trigger,items};
 }
