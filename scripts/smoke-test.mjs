@@ -34,7 +34,11 @@ assert.equal(game.ents.length, 30, 'expected player plus 29 bots');
 window.__lc.start();
 assert.equal(game.state, 'play');
 assert.equal(game.ents.length, 30);
-for (let i = 0; i < 180; i++) window.__lc.step(1 / 60);
+assert.doesNotThrow(() => window.__lc.draw(), 'first gameplay frame must render after match start');
+for (let i = 0; i < 180; i++) {
+  window.__lc.step(1 / 60);
+  if (i % 30 === 0) assert.doesNotThrow(() => window.__lc.draw(), `gameplay frame ${i} must render`);
+}
 assert.ok(game.ents.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)));
 
 const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
