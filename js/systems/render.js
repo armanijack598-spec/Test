@@ -3,8 +3,10 @@ export function createRenderer(ctx) {
   // Sprite loading is browser-only; keep the renderer importable in Node smoke tests.
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
-  // Coordinates are atlas cells (256×160). Rocket uses the launcher cell in row 2, column 2; SMG and rifle use their matching silhouettes.
-  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[3,0],rifle:[2,0],shotgun:[0,1],rocket:[1,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
+  // Weapon art uses distinct atlas cells; the Exotic Arc Caster shares the arc silhouette and adds its own energy overlay.
+  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
+  const itemCells = {commonChest:[256,480],rareChest:[512,480],med:[256,640],armor:[512,640],grenade:[768,640]};
+  function drawAtlasItem(kind,x,y,w,h){const p=itemCells[kind];if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p)ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);}
   function gunModel(gun,x,y,angle=0,ground=false){
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=rawKey==='arc_exotic'?'arc_exotic':(defs[rawKey]?.model||rawKey),shapeKey=key==='arc_exotic'?'arc':key,g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
@@ -32,14 +34,19 @@ export function createRenderer(ctx) {
   }
   function chestModel(chest){
     const g=ctx.g,{x,y,rare,opened}=chest;
-    const body=rare?'#563b83':'#76502f',edge=rare?'#211638':'#392719',lid=rare?'#a56be0':'#b77a3e',trim=rare?'#f0c7ff':'#e2b96b';
     g.save();g.translate(x,y);
-    g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(0,11,19,6,0,0,Math.PI*2);g.fill();
-    g.fillStyle=body;g.strokeStyle=edge;g.lineWidth=2.2;g.beginPath();g.roundRect(-17,-3,34,17,3);g.fill();g.stroke();
-    g.fillStyle=lid;g.beginPath();g.roundRect(-17,opened?-13:-12,34,opened?8:11,4);g.fill();g.stroke();
-    g.fillStyle=trim;g.fillRect(-2,-11,4,24);g.fillRect(-16,2,32,2);
-    g.fillStyle=rare?'#fff0a8':'#f5d27d';g.strokeStyle=edge;g.lineWidth=1;g.beginPath();g.roundRect(-3,-1,6,7,1);g.fill();g.stroke();
-    if(rare){g.strokeStyle='#f5d8ff';g.lineWidth=1.5;g.beginPath();g.moveTo(-12,-8);g.lineTo(-7,-13);g.lineTo(0,-9);g.lineTo(7,-13);g.lineTo(12,-8);g.stroke();}
+    g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(0,12,22,7,0,0,Math.PI*2);g.fill();
+    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth){
+      const p=itemCells[rare?'rareChest':'commonChest'];
+      g.drawImage(spriteAtlas,p[0],p[1],256,160,-24,-22,48,44);
+      if(opened){g.globalAlpha=.72;g.fillStyle='#fff';g.fillRect(-19,18,38,2)}
+    }else{
+      const body=rare?'#563b83':'#76502f',edge=rare?'#211638':'#392719',lid=rare?'#a56be0':'#b77a3e',trim=rare?'#f0c7ff':'#e2b96b';
+      g.fillStyle=body;g.strokeStyle=edge;g.lineWidth=2.2;g.beginPath();g.roundRect(-17,-3,34,17,3);g.fill();g.stroke();
+      g.fillStyle=lid;g.beginPath();g.roundRect(-17,opened?-13:-12,34,opened?8:11,4);g.fill();g.stroke();
+      g.fillStyle=trim;g.fillRect(-2,-11,4,24);g.fillRect(-16,2,32,2);
+      if(rare){g.strokeStyle='#f5d8ff';g.lineWidth=1.5;g.beginPath();g.moveTo(-12,-8);g.lineTo(-7,-13);g.lineTo(0,-9);g.lineTo(7,-13);g.lineTo(12,-8);g.stroke();}
+    }
     g.restore();
   }
   const circ=ctx.circ, rect=ctx.rect, text=ctx.text;
@@ -58,7 +65,8 @@ function draw(){
   circ(l.x,l.y,15,'rgba(0,0,0,.25)');
   if(l.type==='chest'){chestModel(l)}
   else if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);gunModel(l.gun,l.x,l.y,-.18,true)}
-  else if(l.type==='med'){if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,285,625,135,140,l.x-14,l.y-14,28,28);else{rect(l.x-11,l.y-11,22,22,'#f6f6f0',4);rect(l.x-7,l.y-2.5,14,5,'#d9342b',0);rect(l.x-2.5,l.y-7,5,14,'#d9342b',0)}}
+  else if(l.type==='med'){if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)drawAtlasItem('med',l.x,l.y,30,30);else{rect(l.x-11,l.y-11,22,22,'#f6f6f0',4);rect(l.x-7,l.y-2.5,14,5,'#d9342b',0);rect(l.x-2.5,l.y-7,5,14,'#d9342b',0)}}
+  else if(l.type==='armor'){if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)drawAtlasItem('armor',l.x,l.y,30,30);else{circ(l.x,l.y,12,'#3b7ddd');circ(l.x,l.y,6,'#bcd8ff')}}
   else{circ(l.x,l.y,12,'#3b7ddd');circ(l.x,l.y,6,'#bcd8ff')}
  }
  for(const e of ents){
@@ -69,7 +77,7 @@ function draw(){
   if(e!==P){text(e.name,e.x,e.y-34,12,'#fff','center');rect(e.x-18,e.y-25,36,5,'#14201c',2);rect(e.x-18,e.y-25,36*e.hp/100,5,e.armor>0?'#6fb2ff':'#8ee36b',2)}
  }
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
- for(const b of shots){g.strokeStyle=b.col;g.lineWidth=b.boom?10:4;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-b.vx*.018,b.y-b.vy*.018);g.stroke()}
+ for(const b of shots){if(b.boom&&spriteAtlas?.complete&&spriteAtlas.naturalWidth){g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.vy,b.vx));drawAtlasItem('grenade',0,0,20,14);g.restore()}else{g.strokeStyle=b.col;g.lineWidth=4;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-b.vx*.018,b.y-b.vy*.018);g.stroke()}}
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else circ(f.x,f.y,4,f.col)}
  for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,P)<b.r?.45:.93;circ(b.x,b.y,b.r,`rgba(47,103,52,${a})`);circ(b.x-b.r*.25,b.y-b.r*.25,b.r*.55,`rgba(76,135,62,${a})`)}
  for(const w of walls){if(!seen(w.x,w.y,240))continue;if(w.crate){rect(w.x,w.y,w.w,w.h,'#b07a3c',4);g.strokeStyle='#6d4a22';g.lineWidth=4;g.strokeRect(w.x+5,w.y+5,w.w-10,w.h-10);g.beginPath();g.moveTo(w.x+5,w.y+5);g.lineTo(w.x+w.w-5,w.y+w.h-5);g.stroke()}else rect(w.x,w.y,w.w,w.h,'#4b4f55',3)}
