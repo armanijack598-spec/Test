@@ -23,6 +23,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Restore original game
+        run: |
+          gzip -t restore.gz
+          gzip -dc restore.gz > index.html
+          test -s index.html
+          grep -q '<title>Last Circle</title>' index.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site
