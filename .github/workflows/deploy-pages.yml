@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  validate-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,30 +23,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Restore original game
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract modular project
         run: |
-          gzip -t restore.gz
-          gzip -dc restore.gz > index.html
+          mkdir site
+          unzip -q Last_Circle_Modular.zip -d site
+      - name: Validate JavaScript modules
+        working-directory: site
+        run: npm run check
+      - name: Verify site entry point
+        working-directory: site
+        run: |
           test -s index.html
-          grep -q '<title>Last Circle</title>' index.html
-      - name: Apply game enhancements
-        run: |
-          python3 scripts/enhance_game.py
-          python3 - <<'PY'
-          from pathlib import Path
-          s=Path("index.html").read_text()
-          js=s.split("<script>",1)[1].split("</script>",1)[0]
-          Path("/tmp/last-circle.js").write_text(js)
-          PY
-          node --check /tmp/last-circle.js
-          grep -q 'Pulse Blaster' index.html
-          grep -q 'interceptPoint' index.html
+          grep -q 'type="module" src="./js/game.js"' index.html
+          test -s js/systems/world.js
+          test -s js/systems/canvas.js
+          test -s js/systems/loot.js
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

@@ -1,41 +1,15 @@
-# Last Circle
+# Last Circle — original build
 
-A self-contained, top-down battle-royale game. Thirty combatants enter a compact arena, collect weapons and supplies, and try to survive the shrinking storm.
+The repository source is the modular project archive `Last_Circle_Modular.zip`. GitHub Actions extracts it into a clean deployment directory, validates the JavaScript ES modules, and publishes the unpacked original game to GitHub Pages.
 
-## Play
+This replaces the separate stylized rebuild that previously occupied this repository. The deployed game retains the original visual presentation and gameplay.
 
-Open **index.html** in a modern browser. No build step or package installation is required.
+To work with the individual source files, download and extract `Last_Circle_Modular.zip`. The project contains `index.html`, `css/style.css`, `js/config.js`, `js/math.js`, `js/game.js`, and focused modules under `js/systems/`.
 
-To publish with GitHub Pages:
-1. Open the repository's **Settings → Pages**.
-2. Choose **Deploy from a branch**.
-3. Select **main** and **/(root)**, then save.
-4. Open the Pages URL GitHub provides.
+Run locally from the extracted folder with:
 
-## Controls
+```bash
+python -m http.server 8000
+```
 
-### Keyboard and mouse
-- **WASD** — move
-- **Mouse** or **Space** — fire
-- **T** — toggle auto aim
-- **H** — use a medkit
-- **R** — reload
-- **Q** — cycle weapon
-
-### Touch
-- Drag the **left side** to move.
-- Hold the **right side** to fire.
-- Drag the fire control to aim manually.
-- Tap the **AUTO AIM** chip at the top center to toggle target assistance.
-
-## Gameplay
-
-- 30 combatants, including the player and 29 bots.
-- Weapon pickups, medkits, and armor.
-- Five weapon classes: pistol, SMG, shotgun, rifle, and sniper.
-- A shrinking storm that damages players outside its safe area.
-- Last-survivor victory and placement results.
-
-## Project notes
-
-The game is implemented in a single HTML file with Canvas rendering and vanilla JavaScript. It uses no runtime dependencies; the optional Google Font falls back to system fonts when offline.
+Then open http://localhost:8000. ES modules require an HTTP server; opening the page directly as `file://` will not work.
