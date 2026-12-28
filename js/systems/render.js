@@ -1,36 +1,40 @@
 export function createRenderer(ctx) {
   let buttons=[];
-  // Sprite loading is browser-only; keep the renderer importable in Node smoke tests.
+  // The current art pack is the user's 1536×1024 labeled atlas, not the legacy 4×3 sheet.
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
-  if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
-  // Weapon art uses distinct atlas cells; the Exotic Arc Caster shares the arc silhouette and adds its own energy overlay.
-  const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],rifle_legendary:[3,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
-  const itemCells = {commonChest:[256,480,160],rareChest:[512,480,160],med:[256,640,128],armor:[512,640,128],grenade:[768,640,128]};
+  if (spriteAtlas) spriteAtlas.src = './assets/last-circle-atlas.png';
+  // Source rectangles are pixel coordinates from sprite-map.json. Legendary Rifle and Exotic Arc Caster
+  // use their dedicated neighboring tiles; the mapper export did not include separate keys for those two.
+  const spriteCells = {
+    pistol:[48,55,154,127], shotgun:[259,50,194,139], auto:[508,47,187,138],
+    smg:[757,51,175,126], rifle:[989,47,227,128], sniper:[1275,46,220,136],
+    revolver:[46,281,156,147], lmg:[262,300,190,116], pulse:[512,300,185,117],
+    rocket:[750,309,197,103], arc:[1283,293,218,130],
+    rifle_legendary:[1000,286,220,145], arc_exotic:[1283,293,218,130],
+    commonChest:[61,547,175,143], rareChest:[336,529,199,163],
+    med:[638,547,161,137], armor:[942,537,114,146], grenade:[1222,543,116,141],
+    crate:[58,793,172,147], bush:[318,798,171,144]
+  };
   function drawAtlasItem(kind,x,y,w,h){
-    const p=itemCells[kind];
+    const p=spriteCells[kind];
     if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p){
-      ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);
+      ctx.g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],x-w/2,y-h/2,w,h);
     }
   }
   function gunModel(gun,x,y,angle=0,ground=false){
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
     const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
-    const cell=weaponCells[key]||weaponCells[defs[key]?.model]||weaponCells.pistol;
+    const p=spriteCells[key]||spriteCells.pistol;
     if(!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
     const g=ctx.g,scale=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);
-    // Every weapon is a 256×160 atlas cell; preserve its transparent silhouette.
-    g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-34*scale,-22*scale,68*scale,44*scale);
-    if(key==='arc_exotic'){
-      g.save();g.globalCompositeOperation='lighter';g.shadowColor='#ff62e8';g.shadowBlur=10;
-      g.strokeStyle='rgba(255,98,232,.9)';g.lineWidth=2*scale;
-      g.beginPath();g.arc(17*scale,-2*scale,6*scale,-.8,.8);g.stroke();g.restore();
-    }
+    // Crop the mapped tile itself, including its distinct rarity frame, from the new atlas.
+    g.drawImage(spriteAtlas,p[0],p[1],p[2],p[3],-42*scale,-27*scale,84*scale,54*scale);
     g.restore();
   }
   function chestModel(chest){
     const key=chest.rare?'rareChest':'commonChest';
-    drawAtlasItem(key,chest.x,chest.y,58,42);
+    drawAtlasItem(key,chest.x,chest.y,62,52);
     if(chest.opened){
       const g=ctx.g;g.save();g.strokeStyle='rgba(255,239,180,.8)';g.lineWidth=2;
       g.beginPath();g.arc(chest.x,chest.y-12,23,Math.PI,Math.PI*2);g.stroke();g.restore();
@@ -38,7 +42,7 @@ export function createRenderer(ctx) {
   }
   function itemModel(kind,x,y){
     const key=kind==='med'?'med':kind==='armor'?'armor':'grenade';
-    drawAtlasItem(key,x,y,kind==='grenade'?34:40,kind==='grenade'?34:34);
+    drawAtlasItem(key,x,y,kind==='grenade'?30:38,kind==='grenade'?36:36);
   }
   function bulletModel(b){
     const g=ctx.g,a=Math.atan2(b.vy,b.vx),rocket=!!b.boom;
@@ -84,8 +88,8 @@ function draw(){
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
  for(const b of shots)bulletModel(b);
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else circ(f.x,f.y,4,f.col)}
- for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,P)<b.r?.45:.93;circ(b.x,b.y,b.r,`rgba(47,103,52,${a})`);circ(b.x-b.r*.25,b.y-b.r*.25,b.r*.55,`rgba(76,135,62,${a})`)}
- for(const w of walls){if(!seen(w.x,w.y,240))continue;if(w.crate){rect(w.x,w.y,w.w,w.h,'#b07a3c',4);g.strokeStyle='#6d4a22';g.lineWidth=4;g.strokeRect(w.x+5,w.y+5,w.w-10,w.h-10);g.beginPath();g.moveTo(w.x+5,w.y+5);g.lineTo(w.x+w.w-5,w.y+w.h-5);g.stroke()}else rect(w.x,w.y,w.w,w.h,'#4b4f55',3)}
+ for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,P)<b.r?.58:1;g.save();g.globalAlpha=a;drawAtlasItem('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
+ for(const w of walls){if(!seen(w.x,w.y,240))continue;if(w.crate){drawAtlasItem('crate',w.x+w.w/2,w.y+w.h/2,w.w,w.h)}else rect(w.x,w.y,w.w,w.h,'#4b4f55',3)}
  g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(cam.x-3000,cam.y-3000,6000,6000);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill();
  g.strokeStyle='#c9b3ff';g.lineWidth=5;g.beginPath();g.arc(zone.x,zone.y,zone.r,0,TAU);g.stroke();
  if(zone.to){g.setLineDash([14,12]);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(zone.to.x,zone.to.y,zone.to.r,0,TAU);g.stroke();g.setLineDash([])}
