@@ -6,12 +6,12 @@ export function createRenderer(ctx) {
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const body=(w,h)=>{g.fillStyle=metal;g.strokeStyle=edge;g.lineWidth=2;g.beginPath();g.roundRect(-w/2,-h/2,w,h,2);g.fill();g.stroke()};
     if(key==='pistol'||key==='revolver'){body(key==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(key==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
-    else if(key==='smg){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
+    else if(key==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
     else if(key==='shotgun'||key==='auto'){body(31,8);rect(4,-3,19,2,accent,1);rect(-4,2,8,10,metal,2);rect(11,2,8,3,accent,1);if(key==='auto')rect(-13,-5,7,3,accent,1)}
     else if(key==='rifle'||key==='lmg'){body(key==='lmg'?36:31,8);rect(5,-3,20,2,accent,1);rect(-5,2,7,10,metal,2);rect(-14,-5,9,3,accent,1);if(key==='lmg')rect(-1,5,12,4,metal,1)}
     else if(key==='sniper'){body(40,6);rect(5,-3,25,2,accent,1);rect(-5,-7,10,3,'#7d8b8a',1);rect(-9,2,8,9,metal,2)}
     else if(key==='rocket'){body(27,11);rect(9,-4,15,8,accent,3);rect(-8,4,7,7,metal,1);rect(-14,-5,5,3,accent,1)}
-    else if(key==='pulse){body(30,9);rect(1,-5,14,3,accent,2);rect(7,3,9,3,accent,2);circ(-11,0,3,accent)}
+    else if(key==='pulse'){body(30,9);rect(1,-5,14,3,accent,2);rect(7,3,9,3,accent,2);circ(-11,0,3,accent)}
     else {body(29,9);rect(3,-6,12,3,accent,2);rect(3,3,12,3,accent,2);circ(12,0,4,accent)}
     g.restore();
   }
@@ -70,7 +70,7 @@ function hud(){
  const right=W_-48,base=H_-106,rad=short?25:30;btn('fire',right,base,short?34:40,'FIRE','',null);
  btn('heal',right,base-(short?68:78),rad,P.heal?'Heal…':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
  btn('rel',right,base-(short?136:156),rad,'Reload','',()=>reload(P));
- btn('aim',right-(portrait?0:short?82:92),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
+ btn('aim',right-(portrait?70:short?82:92),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
  const c=nearbyChest(P),l=nearGun(P);if(c)btn('openChest',right-(portrait?0:short?82:92),base-(short?72:82),rad,'OPEN',c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)));else if(l)btn('take',right-(portrait?0:short?82:92),base-(short?72:82),rad,'Take',GUNS[l.gun.k].n,()=>{const n=nearGun(P);if(n)takeGun(P,n)});
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
