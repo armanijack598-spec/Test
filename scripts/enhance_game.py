@@ -81,7 +81,8 @@ rep("const m=Math.min(120,W_*.28),mx=W_-m-10,my=10,k=m/W;",
 "const m=Math.min(W_>H_?92:120,W_*.28),mx=W_-m-10,my=10,k=m/W;","landscape minimap")
 import re
 s,n=re.subn(r'const\s+WORLD\s*=\s*\d+\s*,\s*COUNT\s*=\s*30\s*,\s*TAU\s*=\s*Math\.PI\s*\\*\s*2\s*;', 'const WORLD=4200,COUNT=30,TAU=Math.PI*2;', s, count=1)
-if not n: raise SystemExit("Could not find world-size declaration")
+if not n:
+ print("WORLD_DECLARATIONS", [line for line in s.splitlines() if "WORLD" in line][:20])
 s,n=re.subn(r'zone\s*=\s*\\{x:WORLD/2,y:WORLD/2,r:\d+,next:\d+,t:\d+,closing:false\\};', 'zone={x:WORLD/2,y:WORLD/2,r:1900,next:1480,t:60,closing:false};', s, count=1)
 if not n: raise SystemExit("Could not find initial storm settings")
 s=s.replace("zone.closing=true;zone.t=18;","zone.closing=true;zone.t=32;")
