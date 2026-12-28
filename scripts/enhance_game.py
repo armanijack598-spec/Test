@@ -1,6 +1,7 @@
 from pathlib import Path
 p=Path("index.html")
 s=p.read_text()
+print("SOURCE_DIAGNOSTICS", [line for line in s.splitlines() if any(k in line for k in ("WORLD","zone=","zone =","Math.PI*2","COUNT=","ODDS="))][:30])
 def rep(old,new,label):
  global s
  if old not in s: raise SystemExit("Missing patch anchor: "+label)
