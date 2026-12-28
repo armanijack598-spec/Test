@@ -86,3 +86,66 @@ rep("let k=clamp(1-zone.t/18,0,1);","let k=clamp(1-zone.t/32,0,1);","smooth exte
 rep("rand(-260,260)","rand(-360,360)","scale storm movement for larger map")
 rep("zone.next=Math.max(45,zone.r*.58);zone.t=15","zone.next=Math.max(90,zone.r*.68);zone.t=38","longer storm pauses and gentler circle shrink")
 p.write_text(s)
+
+# Add rarity variants and chest-driven loot to the restored game.
+s=p.read_text()
+injection = r"""
+const __RARITIES = [
+ {id:'common',label:'Common',color:'#aeb4b8',mult:1},
+ {id:'uncommon',label:'Uncommon',color:'#55c878',mult:1.08},
+ {id:'rare',label:'Rare',color:'#4e9cff',mult:1.16},
+ {id:'epic',label:'Epic',color:'#b46bfa',mult:1.25},
+ {id:'legendary',label:'Legendary',color:'#f5bd45',mult:1.35}
+];
+const __baseGunKeys=Object.keys(GUNS);
+for(const __k of __baseGunKeys){
+ const __base=GUNS[__k];
+ for(const __r of __RARITIES){
+  const __id=__k+'_'+__r.id;
+  GUNS[__id]={...__base,n:__base.n+' · '+__r.label,col:__r.color,
+   dmg:Math.round(__base.dmg*__r.mult),rarity:__r.id,model:__k};
+ }
+}
+GUNS.arc_exotic={...GUNS.arc,n:'EXOTIC · Arc Caster',col:'#ff8cf4',
+ dmg:Math.round(GUNS.arc.dmg*1.48),rarity:'exotic',model:'arc',boom:68,exoticEffect:'shockwave'};
+const __chestRng=()=>Math.random();
+const __pickChestRarity=()=>{
+ const n=__chestRng();
+ return n<.50?__RARITIES[0]:n<.76?__RARITIES[1]:n<.91?__RARITIES[2]:n<.98?__RARITIES[3]:__RARITIES[4];
+};
+let __lastCircleChests=[];
+let __chestsInitialized=false;
+function __spawnLastCircleChests(){
+ if(__chestsInitialized)return;
+ __chestsInitialized=true;
+ for(let i=0;i<44;i++)__lastCircleChests.push({x:rand(180,WORLD-180),y:rand(180,WORLD-180),opened:false,rare:false});
+ __lastCircleChests.push({x:rand(300,WORLD-300),y:rand(300,WORLD-300),opened:false,rare:true});
+}
+function __dropChestGun(x,y,key,rarity){
+ const __r=rarity||__pickChestRarity();
+ const __variant=key+'_'+__r.id;
+ loot.push({type:'gun',x:x+rand(-24,24),y:y+rand(-24,24),
+  gun:{k:__variant,ammo:GUNS[__variant].mag,rarity:__r.id},rarity:__r.id});
+}
+const __originalUpdatePlayer=updatePlayer;
+updatePlayer=function(dt){
+ __spawnLastCircleChests();
+ __originalUpdatePlayer(dt);
+ for(const __c of __lastCircleChests){
+  if(__c.opened||Math.hypot(P.x-__c.x,P.y-__c.y)>42)continue;
+  __c.opened=true;
+  if(__c.rare){
+   __dropChestGun(__c.x,__c.y,'arc',{id:'exotic',label:'Exotic',color:'#ff8cf4',mult:1.48});
+   __dropChestGun(__c.x,__c.y,'pulse',__RARITIES[4]);
+  }else{
+   const __keys=Object.keys(ODDS);
+   __dropChestGun(__c.x,__c.y,__keys[Math.floor(__chestRng()*__keys.length)]);
+   if(__chestRng()<.58)__dropChestGun(__c.x,__c.y,__keys[Math.floor(__chestRng()*__keys.length)]);
+  }
+ }
+};
+""";
+s=s.replace("</script>", injection+"\n</script>",1);
+s=s.replace("switch(kind){","switch((GUNS[kind]&&GUNS[kind].model)||kind.split('_')[0]){",1);
+p.write_text(s)
+
