@@ -5,7 +5,7 @@ export function createRenderer(ctx) {
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
   const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[2,0],rifle:[3,0],shotgun:[0,1],auto:[3,1],rocket:[2,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]};
   function gunModel(gun,x,y,angle=0,ground=false){
-    const rawKey=gun.k||gun.model||'pistol',key=weaponCells[rawKey]?rawKey:(gun.model||rawKey),g=ctx.g,s=ground?.72:1;
+    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{},key=defs[rawKey]?.model||rawKey,g=ctx.g,s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const cell=weaponCells[key]||weaponCells.pistol;
