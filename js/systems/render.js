@@ -80,8 +80,9 @@ function draw(){
  for(const e of ents){
   if(e.hp<=0||(e!==P&&hidden(e)&&dist(e,P)>70))continue;
   circ(e.x+3,e.y+5,e.r,'rgba(0,0,0,.25)');
-  gunModel(e.guns[e.cur],e.x,e.y,e.a,false);
+  // Draw the entity body first, then exactly one active weapon model above it.
   circ(e.x,e.y,e.r,e.col);g.strokeStyle=e===P?'#fff':'#14201c';g.lineWidth=3;g.stroke();
+  gunModel(e.guns[e.cur],e.x,e.y,e.a,false);
   if(e!==P){text(e.name,e.x,e.y-34,12,'#fff','center');rect(e.x-18,e.y-25,36,5,'#14201c',2);rect(e.x-18,e.y-25,36*e.hp/100,5,e.armor>0?'#6fb2ff':'#8ee36b',2)}
  }
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
