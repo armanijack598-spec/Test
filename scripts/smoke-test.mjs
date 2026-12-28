@@ -41,7 +41,9 @@ const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
 assert.ok(chest, 'standard chest should spawn');
 game.P.x = chest.x; game.P.y = chest.y;
 globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
-assert.ok(chest.opened, 'F should open a nearby chest');
+assert.equal(chest.opened, false, 'chest should require a short opening interaction');
+for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
+assert.ok(chest.opened, 'chest should open after the interaction completes');
 assert.ok(game.loot.some(item => item.type === 'gun' && item.fromChest), 'opening a chest should create weapon loot');
 
 game.P.rel = 0; game.P.cd = 0;

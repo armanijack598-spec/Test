@@ -1,6 +1,7 @@
 export function createSimulationSystem(ctx) {
   function update(dt) {
     ctx.time += dt;
+    ctx.updateChestOpening?.(dt);
     ctx.updateZone(dt);
     for (const e of ctx.ents) {
       if (e.hp <= 0 || ctx.state !== 'play') continue;
