@@ -20,6 +20,18 @@ export function createRenderer(ctx) {
     }
     g.restore();
   }
+  function chestModel(chest){
+    const g=ctx.g,{x,y,rare,opened}=chest;
+    const body=rare?'#563b83':'#76502f',edge=rare?'#211638':'#392719',lid=rare?'#a56be0':'#b77a3e',trim=rare?'#f0c7ff':'#e2b96b';
+    g.save();g.translate(x,y);
+    g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(0,11,19,6,0,0,Math.PI*2);g.fill();
+    g.fillStyle=body;g.strokeStyle=edge;g.lineWidth=2.2;g.beginPath();g.roundRect(-17,-3,34,17,3);g.fill();g.stroke();
+    g.fillStyle=lid;g.beginPath();g.roundRect(-17,opened?-13:-12,34,opened?8:11,4);g.fill();g.stroke();
+    g.fillStyle=trim;g.fillRect(-2,-11,4,24);g.fillRect(-16,2,32,2);
+    g.fillStyle=rare?'#fff0a8':'#f5d27d';g.strokeStyle=edge;g.lineWidth=1;g.beginPath();g.roundRect(-3,-1,6,7,1);g.fill();g.stroke();
+    if(rare){g.strokeStyle='#f5d8ff';g.lineWidth=1.5;g.beginPath();g.moveTo(-12,-8);g.lineTo(-7,-13);g.lineTo(0,-9);g.lineTo(7,-13);g.lineTo(12,-8);g.stroke();}
+    g.restore();
+  }
   const circ=ctx.circ, rect=ctx.rect, text=ctx.text;
 function draw(){
  const {g,dpr,W_,H_,P,cam,scale,time,state,ents,loot,shots,fx,feed,zone,bushes,walls,lock,sticks,autoAim,GUNS,ZR,HEAL,W,TAU,dist,hidden,toggleAim,nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap}=ctx;
@@ -34,7 +46,7 @@ function draw(){
  for(const l of loot){
   if(!seen(l.x,l.y))continue;
   circ(l.x,l.y,15,'rgba(0,0,0,.25)');
-  if(l.type==='chest'){circ(l.x,l.y+7,15,'rgba(0,0,0,.24)');if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,l.rare?510:275,500,225,125,l.x-19,l.y-15,38,30);else{rect(l.x-9,l.y-7,18,15,l.rare?'#633c91':'#81512b',3);rect(l.x-9,l.y-7,18,6,l.rare?'#a66be0':'#b47b42',3);rect(l.x-2,l.y-1,4,5,l.rare?'#f3c7ff':'#f4d27c',1);rect(l.x-8,l.y+5,16,2,'#34251d',1)}}
+  if(l.type==='chest'){chestModel(l)}
   else if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);gunModel(l.gun,l.x,l.y,-.18,true)}
   else if(l.type==='med'){if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,285,625,135,140,l.x-14,l.y-14,28,28);else{rect(l.x-11,l.y-11,22,22,'#f6f6f0',4);rect(l.x-7,l.y-2.5,14,5,'#d9342b',0);rect(l.x-2.5,l.y-7,5,14,'#d9342b',0)}}
   else{circ(l.x,l.y,12,'#3b7ddd');circ(l.x,l.y,6,'#bcd8ff')}
