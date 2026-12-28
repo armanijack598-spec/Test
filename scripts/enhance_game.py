@@ -70,7 +70,7 @@ model="""function drawWeaponModel(kind,x,y,angle,size=1){
 function draw(){"""
 rep("function draw(){",model,"weapon model renderer")
 rep("if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);rect(l.x-8,l.y-3,16,5,'#222',1);rect(l.x-7,l.y,5,7,'#222',1)}",
-"if(l.type==='chest'){rect(l.x-13,l.y-10,26,20,l.rare?'#a84fc7':'#9a6332',4);rect(l.x-13,l.y-2,26,4,l.rare?'#f2b8ff':'#e1b56e',1);circ(l.x,l.y,3,'#f8e9b0')}else if(l.type==='gun'){circ(l.x,l.y,16,GUNS[l.gun.k].col);drawWeaponModel(l.gun.k,l.x,l.y,-.18,.72)}","weapon and chest pickup models")
+"if(l.type==='chest'){rect(l.x-8,l.y-6,16,12,l.rare?'#a84fc7':'#9a6332',3);rect(l.x-8,l.y-1,16,3,l.rare?'#f2b8ff':'#e1b56e',1);circ(l.x,l.y,2,'#f8e9b0')}else if(l.type==='gun'){circ(l.x,l.y,16,GUNS[l.gun.k].col);drawWeaponModel(l.gun.k,l.x,l.y,-.18,.72)}","weapon and chest pickup models")
 rep("g.save();g.translate(e.x,e.y);g.rotate(e.a);rect(6,-4,{sniper:36,rocket:30,lmg:32,rifle:30}[e.guns[e.cur].k]||22,e.guns[e.cur].k==='rocket'?12:8,'#222',2);g.restore();",
 "drawWeaponModel(e.guns[e.cur].k,e.x,e.y,e.a,.9);","held weapon model")
 rep("const bw=Math.min(260,W_-24),bx=(W_-bw)/2,by=H_-20;",
@@ -115,6 +115,11 @@ const __pickChestRarity=()=>{
 };
 let __lastCircleChests=[];
 let __chestsInitialized=false;
+let __activeChest=null;
+let __openChestRequested=false;
+let __chestInteractButton=null;
+function __requestChestOpen(){if(__activeChest&&!__activeChest.opened)__openChestRequested=true;}
+window.addEventListener('keydown',e=>{if((e.code==='KeyE'||e.code==='Enter')&&!e.repeat)__requestChestOpen();});
 function __spawnLastCircleChests(){
  if(__chestsInitialized)return;
  __chestsInitialized=true;
@@ -128,9 +133,20 @@ function __dropChestGun(x,y,key,rarity){
   gun:{k:__variant,ammo:GUNS[__variant].mag,rarity:__r.id},rarity:__r.id,fromChest:true});
 }
 const __originalUpdatePlayer=updatePlayer;
+function __setupChestInteract(){
+ if(__chestInteractButton)return;
+ __chestInteractButton=document.createElement('button');
+ __chestInteractButton.type='button';
+ __chestInteractButton.textContent='OPEN CHEST · E';
+ Object.assign(__chestInteractButton.style,{position:'fixed',left:'50%',bottom:'max(92px, env(safe-area-inset-bottom) + 78px)',transform:'translateX(-50%)',zIndex:'9999',display:'none',padding:'12px 20px',border:'2px solid #e4bd78',borderRadius:'12px',background:'linear-gradient(180deg,#76502e,#3b291d)',color:'#fff3d6',font:'700 14px system-ui',letterSpacing:'.06em',boxShadow:'0 4px 18px #0009',touchAction:'manipulation'});
+ __chestInteractButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();__requestChestOpen();});
+ document.body.appendChild(__chestInteractButton);
+}
+__setupChestInteract();
 updatePlayer=function(dt){
  __spawnLastCircleChests();
  __originalUpdatePlayer(dt);
+ __activeChest=null;
  for(let __i=loot.length-1;__i>=0;__i--){
   const __l=loot[__i];
   if(__l.type!=='gun'||!__l.gun||__l.fromChest||__l._rarityDone)continue;
@@ -141,8 +157,10 @@ updatePlayer=function(dt){
   if(GUNS[__variant]){__l.gun.k=__variant;__l.gun.rarity=__r.id;__l.rarity=__r.id;}
  }
  for(const __c of __lastCircleChests){
-  if(__c.opened||Math.hypot(P.x-__c.x,P.y-__c.y)>42)continue;
-  __c.opened=true;
+  const __near=!__c.opened&&Math.hypot(P.x-__c.x,P.y-__c.y)<=76;
+  if(__near)__activeChest=__c;
+  if(__c.opened||!__near||!__openChestRequested)continue;
+  __openChestRequested=false;__c.opened=true;__activeChest=null;
   const __markerIndex=loot.indexOf(__c.marker);if(__markerIndex>=0)loot.splice(__markerIndex,1);
   if(__c.rare){
    __dropChestGun(__c.x,__c.y,'arc',{id:'exotic',label:'Exotic',color:'#ff8cf4',mult:1.48});
@@ -153,6 +171,7 @@ updatePlayer=function(dt){
    if(__chestRng()<.58)__dropChestGun(__c.x,__c.y,__keys[Math.floor(__chestRng()*__keys.length)]);
   }
  }
+ if(__chestInteractButton)__chestInteractButton.style.display=__activeChest?'block':'none';
 };
 """;
 s=s.replace("</script>", injection+"\n</script>",1);
