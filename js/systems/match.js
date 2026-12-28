@@ -30,7 +30,7 @@ export function createMatchSystem(ctx) {
       let p, tries = 0;
       do { p = ctx.freeSpot(); } while (ctx.ents.some(e => ctx.dist(e, p) < 300) && ++tries < 40);
       ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, meds: i ? 0 : 1, guns: [ctx.gun('pistol')], cur: 0, cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
-        bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
+        bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
     ctx.P = ctx.ents[0]; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
     ctx.input.lock = null;
