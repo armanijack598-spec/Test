@@ -12,9 +12,9 @@
       "w": 128,
       "h": 128,
       "contentX": 8,
-      "contentY": 15,
+      "contentY": 17,
       "contentW": 112,
-      "contentH": 97
+      "contentH": 94
     },
     "shotgun": {
       "x": 128,
@@ -22,9 +22,9 @@
       "w": 128,
       "h": 128,
       "contentX": 136,
-      "contentY": 29,
+      "contentY": 31,
       "contentW": 112,
-      "contentH": 70
+      "contentH": 66
     },
     "auto": {
       "x": 256,
@@ -32,9 +32,9 @@
       "w": 128,
       "h": 128,
       "contentX": 264,
-      "contentY": 25,
+      "contentY": 27,
       "contentW": 112,
-      "contentH": 77
+      "contentH": 73
     },
     "smg": {
       "x": 384,
@@ -42,9 +42,9 @@
       "w": 128,
       "h": 128,
       "contentX": 392,
-      "contentY": 23,
+      "contentY": 27,
       "contentW": 112,
-      "contentH": 82
+      "contentH": 74
     },
     "rifle": {
       "x": 512,
@@ -52,9 +52,9 @@
       "w": 128,
       "h": 128,
       "contentX": 520,
-      "contentY": 33,
+      "contentY": 36,
       "contentW": 112,
-      "contentH": 62
+      "contentH": 55
     },
     "sniper": {
       "x": 0,
@@ -62,9 +62,9 @@
       "w": 128,
       "h": 128,
       "contentX": 8,
-      "contentY": 164,
+      "contentY": 165,
       "contentW": 112,
-      "contentH": 56
+      "contentH": 53
     },
     "revolver": {
       "x": 128,
@@ -72,9 +72,9 @@
       "w": 128,
       "h": 128,
       "contentX": 136,
-      "contentY": 145,
+      "contentY": 147,
       "contentW": 112,
-      "contentH": 94
+      "contentH": 89
     },
     "lmg": {
       "x": 256,
@@ -82,9 +82,9 @@
       "w": 128,
       "h": 128,
       "contentX": 264,
-      "contentY": 158,
+      "contentY": 159,
       "contentW": 112,
-      "contentH": 67
+      "contentH": 65
     },
     "pulse": {
       "x": 384,
@@ -94,7 +94,7 @@
       "contentX": 392,
       "contentY": 157,
       "contentW": 112,
-      "contentH": 70
+      "contentH": 69
     },
     "rocket": {
       "x": 512,
@@ -102,9 +102,9 @@
       "w": 128,
       "h": 128,
       "contentX": 520,
-      "contentY": 163,
+      "contentY": 166,
       "contentW": 112,
-      "contentH": 57
+      "contentH": 52
     },
     "rifle_legendary": {
       "x": 0,
@@ -112,9 +112,9 @@
       "w": 128,
       "h": 128,
       "contentX": 8,
-      "contentY": 289,
+      "contentY": 291,
       "contentW": 112,
-      "contentH": 62
+      "contentH": 58
     },
     "arc_exotic": {
       "x": 128,
@@ -122,9 +122,9 @@
       "w": 128,
       "h": 128,
       "contentX": 136,
-      "contentY": 287,
+      "contentY": 288,
       "contentW": 112,
-      "contentH": 66
+      "contentH": 64
     },
     "commonChest": {
       "x": 256,
@@ -142,19 +142,19 @@
       "w": 128,
       "h": 128,
       "contentX": 392,
-      "contentY": 274,
+      "contentY": 275,
       "contentW": 112,
-      "contentH": 92
+      "contentH": 89
     },
     "med": {
       "x": 512,
       "y": 256,
       "w": 128,
       "h": 128,
-      "contentX": 523,
-      "contentY": 272,
-      "contentW": 106,
-      "contentH": 96
+      "contentX": 520,
+      "contentY": 276,
+      "contentW": 112,
+      "contentH": 88
     },
     "armor": {
       "x": 0,
@@ -171,10 +171,10 @@
       "y": 384,
       "w": 128,
       "h": 128,
-      "contentX": 150,
+      "contentX": 147,
       "contentY": 392,
-      "contentW": 83,
-      "contentH": 111
+      "contentW": 89,
+      "contentH": 112
     },
     "crate": {
       "x": 256,
@@ -192,9 +192,9 @@
       "w": 128,
       "h": 128,
       "contentX": 392,
-      "contentY": 402,
+      "contentY": 403,
       "contentW": 112,
-      "contentH": 91
+      "contentH": 90
     }
   }
 }
