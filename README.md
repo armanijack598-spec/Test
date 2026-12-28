@@ -1,18 +1,29 @@
 # Last Circle — original game, modular project
 
-This repository now contains the original Last Circle build rather than the separate stylized rebuild. The existing canvas presentation, game rules, bots, touch and keyboard controls, weapon/chest loot, and HUD are retained.
+This project is the original Last Circle game, retaining its original canvas presentation, gameplay rules, bot opponents, chest and weapon loot, keyboard/mouse controls, touch controls, and HUD. It replaces the separate stylized rebuild in the target repository.
 
 ## Project layout
 
-- `index.html` — page shell and game mount points
-- `css/style.css` — responsive layout and menu styling
-- `js/config.js` — arena constants, weapon definitions, rarity data, and loot odds
-- `js/math.js` — shared math helpers
-- `js/systems/world.js` — arena wall grid, collision checks, and free-position sampling
-- `js/systems/loot.js` — weapon pickup and rarity selection helpers
-- `js/systems/canvas.js` — canvas drawing primitives
-- `js/game.js` — game loop and integration: simulation, bots, input, HUD, and rendering
-- `.github/workflows/deploy-pages.yml` — syntax validation and GitHub Pages deployment
+- `index.html` — page shell and game mount points.
+- `css/style.css` — original responsive presentation.
+- `js/config.js` — arena constants, weapon definitions, rarity data, and loot odds.
+- `js/math.js` — shared math helpers.
+- `js/game.js` — composition root; wires the systems together and exposes the small test hook.
+- `js/systems/world.js` — arena wall grid, collision checks, and free-position sampling.
+- `js/systems/loot.js` — weapon and rarity selection helpers.
+- `js/systems/inventory.js` — weapon pickup, swapping, and automatic upgrades.
+- `js/systems/bots.js` — bot perception, target selection, and decisions.
+- `js/systems/combat.js` — firing, reloads, healing, damage, eliminations, and explosions.
+- `js/systems/player.js` — human player movement, aim, and targeting.
+- `js/systems/input.js` — keyboard, pointer, mouse, and mobile touch controls.
+- `js/systems/match.js` — match setup, arena population, match start, and end screen.
+- `js/systems/zone.js` — shrinking storm schedule and movement.
+- `js/systems/simulation.js` — frame updates, entity/loot interactions, projectiles, and effects.
+- `js/systems/render.js` — world rendering and HUD composition.
+- `js/systems/canvas.js` — low-level canvas drawing primitives.
+- `js/systems/lifecycle.js` — animation loop and start-button wiring.
+- `scripts/smoke-test.mjs` — automated boot/gameplay interaction checks.
+- `.github/workflows/deploy-pages.yml` — validation and GitHub Pages deployment.
 
 ## Run locally
 
@@ -24,6 +35,14 @@ python -m http.server 8000
 
 Then open `http://localhost:8000`.
 
+## Validation
+
+```bash
+npm test
+```
+
+This checks syntax for every module and runs a gameplay smoke test covering startup, match creation, bot simulation, chest opening, and player firing.
+
 ## Deployment
 
-Pushing to `main` runs JavaScript syntax checks and deploys the root site to GitHub Pages. The workflow can also be started manually from the Actions tab.
+Pushing to `main` runs validation and deploys the root site to GitHub Pages. The workflow can also be started manually from the Actions tab.

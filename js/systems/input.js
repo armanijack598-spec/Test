@@ -1,0 +1,68 @@
+export function createInputSystem(ctx) {
+  const keys = {}, mouse = { x: 0, y: 0, down: false }, sticks = {};
+  let autoAim = true, lock = null, pressed = { id: '', t: -9 }, touchUI = matchMedia('(pointer:coarse)').matches;
+  const pos = ev => { const r = ctx.cv.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+  function toggleAim() { autoAim = !autoAim; lock = null; }
+
+  addEventListener('keydown', ev => {
+    if (ev.ctrlKey || ev.metaKey) return;
+    keys[ev.code] = true;
+    if (ctx.state !== 'play') return;
+    if (ev.code.startsWith('Arrow') || ev.code === 'Space') ev.preventDefault();
+    if (ev.code === 'KeyH') ctx.startHeal(ctx.P);
+    if (ev.code === 'KeyQ') ctx.swap(ctx.P);
+    if (ev.code === 'KeyR') ctx.reload(ctx.P);
+    if (ev.code === 'Digit1' && ctx.P.cur !== 0) ctx.swap(ctx.P);
+    if (ev.code === 'Digit2' && ctx.P.cur !== 1) ctx.swap(ctx.P);
+    if (ev.code === 'KeyT') toggleAim();
+    if (ev.code === 'KeyF') { const c = ctx.nearbyChest(ctx.P); if (c) ctx.openChest(c); }
+    if (ev.code === 'KeyE') { const l = ctx.nearGun(ctx.P); if (l) ctx.takeGun(ctx.P, l); }
+  });
+  addEventListener('keyup', ev => { keys[ev.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) delete keys[k]; mouse.down = false; });
+  ctx.cv.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); if (ctx.state !== 'play') return;
+    const p = pos(ev);
+    const b = ctx.getButtons().find(b => p.x > b.x - 8 && p.x < b.x + b.w + 8 && p.y > b.y - 6 && p.y < b.y + b.h + 6);
+    if (b) {
+      pressed = { id: b.id, t: ctx.time };
+      if (b.id === 'fire') {
+        try { ctx.cv.setPointerCapture(ev.pointerId); } catch (e) {}
+        if (ev.pointerType !== 'mouse') touchUI = true;
+        sticks.aim = { id: ev.pointerId, ox: p.x, oy: p.y, x: 0, y: 0, fire: true };
+      } else b.act();
+      return;
+    }
+    try { ctx.cv.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (ev.pointerType === 'mouse') { touchUI = false; Object.assign(mouse, p, { down: true }); }
+    else {
+      touchUI = true;
+      const side = p.x < ctx.W_ / 2 ? 'move' : 'aim';
+      if (side === 'aim' && sticks.aim?.fire) return;
+      sticks[side] = { id: ev.pointerId, ox: p.x, oy: p.y, x: 0, y: 0 };
+    }
+  });
+  ctx.cv.addEventListener('pointermove', ev => {
+    const p = pos(ev);
+    if (ev.pointerType === 'mouse') { mouse.x = p.x; mouse.y = p.y; return; }
+    for (const k in sticks) {
+      const s = sticks[k]; if (s.id !== ev.pointerId) continue;
+      let x = (p.x - s.ox) / 50, y = (p.y - s.oy) / 50;
+      const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+      s.x = x; s.y = y;
+    }
+  });
+  const up = ev => {
+    if (ev.pointerType === 'mouse') mouse.down = false;
+    for (const k in sticks) if (sticks[k].id === ev.pointerId) delete sticks[k];
+  };
+  ctx.cv.addEventListener('pointerup', up);
+  ctx.cv.addEventListener('pointercancel', up);
+  ctx.cv.addEventListener('wheel', ev => { ev.preventDefault(); if (ctx.state === 'play' && ctx.P.cd <= 0) ctx.swap(ctx.P); }, { passive: false });
+  ctx.cv.addEventListener('contextmenu', ev => ev.preventDefault());
+  return {
+    keys, mouse, sticks,
+    get autoAim() { return autoAim; }, get lock() { return lock; }, set lock(v) { lock = v; },
+    get pressed() { return pressed; }, get touchUI() { return touchUI; }, toggleAim
+  };
+}

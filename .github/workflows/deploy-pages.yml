@@ -37,6 +37,18 @@ jobs:
           test -s js/systems/world.js
           test -s js/systems/canvas.js
           test -s js/systems/loot.js
+          test -s js/systems/bots.js
+          test -s js/systems/combat.js
+          test -s js/systems/input.js
+          test -s js/systems/inventory.js
+          test -s js/systems/lifecycle.js
+          test -s js/systems/match.js
+          test -s js/systems/player.js
+          test -s js/systems/render.js
+          test -s js/systems/simulation.js
+          test -s js/systems/zone.js
+      - name: Run gameplay smoke tests
+        run: npm test
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site

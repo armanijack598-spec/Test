@@ -1,0 +1,67 @@
+export function createBotSystem(ctx) {
+  const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
+
+  function sight(a, b) {
+    const d = ctx.dist(a, b), n = Math.ceil(d / 20);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (ctx.hitsWall(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 2)) return false;
+    }
+    return true;
+  }
+
+  function botThink(e) {
+    e.think = ctx.rnd(.2, .4);
+    let best = null, bd = 430;
+    for (const o of ctx.ents) {
+      if (o === e || o.hp <= 0) continue;
+      const d = ctx.dist(e, o);
+      if (d < bd && (!hidden(o) || d < 70) && sight(e, o)) { best = o; bd = d; }
+    }
+    if (!best && e.hurtT > 0 && e.hurtBy?.hp > 0) best = e.hurtBy;
+    e.target = best;
+    if (Math.random() < .25) e.strafe *= -1;
+    const safe = ctx.zone.to || ctx.zone;
+    if (Math.hypot(e.x - safe.x, e.y - safe.y) > safe.r * .85) {
+      if (!e.goal || Math.hypot(e.goal.x - safe.x, e.goal.y - safe.y) > safe.r * .8)
+        e.goal = { x: safe.x + ctx.rnd(-.4, .4) * safe.r, y: safe.y + ctx.rnd(-.4, .4) * safe.r };
+      e.urgent = true; return;
+    }
+    e.urgent = false;
+    let l = null, ld = 500;
+    for (const it of ctx.loot) {
+      if (it.type === 'chest') continue;
+      const d = ctx.dist(e, it);
+      const want = it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
+      if (want && d < ld) { l = it; ld = d; }
+    }
+    if (l) e.goal = { x: l.x, y: l.y };
+    else if (!e.goal || ctx.dist(e, e.goal) < 30)
+      e.goal = { x: ctx.clamp(safe.x + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50), y: ctx.clamp(safe.y + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50) };
+  }
+
+  function updateBot(e, dt) {
+    if ((e.think -= dt) <= 0) botThink(e);
+    let ang = null, sp = 165;
+    const t = e.target;
+    if (t && t.hp > 0 && !e.urgent) {
+      const d = ctx.dist(e, t), want = Math.atan2(t.y - e.y, t.x - e.x) + Math.sin(ctx.time * 3 + e.kills + e.skill * 20) * (1 - e.skill) * .35;
+      const diff = Math.atan2(Math.sin(want - e.a), Math.cos(want - e.a)); e.a += ctx.clamp(diff, -6 * dt, 6 * dt);
+      if (e.hp < 35 && e.meds && d > 220) ctx.startHeal(e);
+      if (Math.abs(diff) < .3 && d < ctx.GUNS[e.guns[e.cur].k].spd * ctx.GUNS[e.guns[e.cur].k].life && Math.random() < e.skill) ctx.fire(e);
+      const ideal = { shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[e.guns[e.cur].k] || 240;
+      ang = want + (d > ideal + 60 ? 0 : d < ideal - 60 ? Math.PI : Math.PI / 2 * e.strafe); sp = 130;
+    } else {
+      if (e.hp < 75 && e.meds && !e.urgent) ctx.startHeal(e);
+      if (e.guns[e.cur].ammo < ctx.GUNS[e.guns[e.cur].k].mag) ctx.reload(e);
+      if (e.goal && ctx.dist(e, e.goal) > 10) { ang = Math.atan2(e.goal.y - e.y, e.goal.x - e.x); e.a = ang; }
+      if (t && t.hp > 0) { e.a = Math.atan2(t.y - e.y, t.x - e.x); if (Math.random() < e.skill * .5) ctx.fire(e); }
+    }
+    if (ang !== null) {
+      if (e.stuck > 0) { e.stuck -= dt; ang += e.side * 1.7; }
+      const s = sp * (e.heal ? .6 : 1) * dt;
+      if (ctx.move(e, Math.cos(ang) * s, Math.sin(ang) * s) && e.stuck <= 0) { e.stuck = ctx.rnd(.3, .8); e.side = Math.random() < .5 ? -1 : 1; }
+    }
+  }
+  return { hidden, sight, botThink, updateBot };
+}

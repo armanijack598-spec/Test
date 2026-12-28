@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+
+const noop = () => {};
+const globalEvents = new Map();
+const canvasEvents = new Map();
+const canvasContext = new Proxy({}, { get: (obj, key) => obj[key] ?? noop, set: (obj, key, value) => (obj[key] = value, true) });
+const canvas = {
+  clientWidth: 900, clientHeight: 700, width: 0, height: 0,
+  getContext: () => canvasContext,
+  addEventListener: (name, fn) => canvasEvents.set(name, fn),
+  getBoundingClientRect: () => ({ left: 0, top: 0 }),
+  setPointerCapture: noop
+};
+const elements = {
+  c: canvas,
+  card: { style: { display: '' } },
+  title: { textContent: '' },
+  msg: { textContent: '' },
+  go: { textContent: '', addEventListener: (name, fn) => { elements.go[name] = fn; } }
+};
+globalThis.document = { getElementById: id => elements[id] };
+globalThis.window = {};
+globalThis.devicePixelRatio = 1;
+globalThis.addEventListener = (name, fn) => globalEvents.set(name, fn);
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.requestAnimationFrame = noop;
+globalThis.performance = { now: () => 0 };
+globalThis.setTimeout = noop;
+
+const game = await import('../js/game.js');
+assert.equal(game.state, 'menu');
+assert.equal(game.ents.length, 30, 'expected player plus 29 bots');
+
+window.__lc.start();
+assert.equal(game.state, 'play');
+assert.equal(game.ents.length, 30);
+for (let i = 0; i < 180; i++) window.__lc.step(1 / 60);
+assert.ok(game.ents.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)));
+
+const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
+assert.ok(chest, 'standard chest should spawn');
+game.P.x = chest.x; game.P.y = chest.y;
+globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
+assert.ok(chest.opened, 'F should open a nearby chest');
+assert.ok(game.loot.some(item => item.type === 'gun' && item.fromChest), 'opening a chest should create weapon loot');
+
+game.P.rel = 0; game.P.cd = 0;
+globalEvents.get('keydown')({ code: 'Space', ctrlKey: false, metaKey: false, preventDefault: noop });
+window.__lc.step(1 / 60);
+assert.ok(game.P.cd > 0, 'Space should trigger the player firing cooldown');
+
+for (let i = 0; i < 60; i++) window.__lc.step(1 / 60);
+assert.equal(game.state, 'play');
+console.log('Smoke test passed: boot, match start, bot simulation, chest interaction, and player firing.');

@@ -1,0 +1,34 @@
+export function createCombatSystem(ctx) {
+  const HEAL = 1.4;
+  function reload(e) { const w = e.guns[e.cur]; if (!e.rel && w.ammo < ctx.GUNS[w.k].mag) e.rel = ctx.GUNS[w.k].rel; }
+  function fire(e) {
+    const w = e.guns[e.cur], s = ctx.GUNS[w.k];
+    if (e.cd > 0 || e.rel > 0) return;
+    if (w.ammo <= 0) { reload(e); return; }
+    e.cd = s.rate; w.ammo--; e.seen = 1;
+    for (let i = 0; i < s.pel; i++) {
+      const a = e.a + ctx.rnd(-s.spread, s.spread), v = s.spd * ctx.rnd(.92, 1.08);
+      ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1), own: e, col: s.col, boom: s.boom });
+    }
+  }
+  function startHeal(e) { if (e.meds > 0 && e.hp < 100 && !e.heal) e.heal = HEAL; }
+  function swap(e) { if (e.guns.length > 1) { e.cur ^= 1; e.rel = 0; e.cd = Math.min(Math.max(e.cd, .12), .4); } }
+  function hurt(e, d, by) {
+    if (e.hp <= 0) return;
+    if (by) { const a = Math.min(e.armor, d * .6); e.armor -= a; d -= a; e.hurtBy = by; e.hurtT = 3; }
+    e.hp -= d;
+    if (e.hp <= 0) {
+      e.hp = 0; if (by) by.kills++;
+      ctx.feed.unshift({ s: by ? `${by.name} → ${e.name}` : `${e.name} lost to the storm`, t: 5 }); ctx.feed.length = Math.min(ctx.feed.length, 4);
+      ctx.loot.push({ x: e.x, y: e.y, type: 'gun', gun: e.guns[e.cur] }, { x: e.x + 22, y: e.y, type: e.meds ? 'med' : 'armor' });
+      for (let i = 0; i < 18; i++) ctx.fx.push({ x: e.x, y: e.y, vx: ctx.rnd(-160, 160), vy: ctx.rnd(-160, 160), t: .6, col: e.col });
+      const alive = ctx.ents.filter(o => o.hp > 0);
+      if (e === ctx.P) ctx.end(false, alive.length + 1); else if (alive.length === 1 && alive[0] === ctx.P) ctx.end(true, 1);
+    }
+  }
+  function explode(b) {
+    for (const e of ctx.ents) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (e !== b.own && e.hp > 0 && d < b.boom) hurt(e, b.dmg * (1 - d / b.boom * .6), b.own); }
+    for (let i = 0; i < 30; i++) ctx.fx.push({ x: b.x, y: b.y, vx: ctx.rnd(-280, 280), vy: ctx.rnd(-280, 280), t: ctx.rnd(.15, .4), col: i % 2 ? '#ffb13d' : '#ff5a36' });
+  }
+  return { HEAL, reload, fire, startHeal, swap, hurt, explode };
+}
