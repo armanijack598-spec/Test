@@ -1,14 +1,15 @@
 export function createRenderer(ctx) {
   let buttons=[];
-  const spriteAtlas = new Image();
-  spriteAtlas.src = './assets/last-circle-sprites.png';
+  // Sprite loading is browser-only; keep the renderer importable in Node smoke tests.
+  const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
+  if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
   const weaponCells = {pistol:[0,0],revolver:[1,0],smg:[2,0],rifle:[3,0],shotgun:[0,1],auto:[1,1],sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],rocket:[3,1],arc_exotic:[3,2]};
   function gunModel(gun,x,y,angle=0,ground=false){
     const g=ctx.g,key=gun.model||gun.k||'pistol',s=ground?.72:1;
     g.save();g.translate(x,y);g.rotate(angle);g.scale(s,s);
     const metal='#202a2b',edge='#11191a',accent=gun.col||'#d8d8d0';
     const cell=weaponCells[key]||weaponCells.pistol;
-    if(spriteAtlas.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-25,-17,50,34);
+    if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-25,-17,50,34);
     else {const body=(w,h)=>{g.fillStyle=metal;g.strokeStyle=edge;g.lineWidth=2;g.beginPath();g.roundRect(-w/2,-h/2,w,h,2);g.fill();g.stroke()};
       if(key==='pistol'||key==='revolver'){body(key==='revolver'?23:20,7);rect(-2,1,7,10,metal,2);if(key==='revolver'){circ(-1,-1,4,accent);rect(3,-2,8,2,accent,1)}else rect(6,-2,7,2,accent,1)}
       else if(key==='smg'){body(29,8);rect(-2,2,8,9,metal,2);rect(7,-2,13,2,accent,1);rect(-13,4,5,3,accent,1)}
@@ -33,9 +34,9 @@ function draw(){
  for(const l of loot){
   if(!seen(l.x,l.y))continue;
   circ(l.x,l.y,15,'rgba(0,0,0,.25)');
-  if(l.type==='chest'){circ(l.x,l.y+7,15,'rgba(0,0,0,.24)');if(spriteAtlas.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,l.rare?510:275,500,225,125,l.x-19,l.y-15,38,30);else{rect(l.x-9,l.y-7,18,15,l.rare?'#633c91':'#81512b',3);rect(l.x-9,l.y-7,18,6,l.rare?'#a66be0':'#b47b42',3);rect(l.x-2,l.y-1,4,5,l.rare?'#f3c7ff':'#f4d27c',1);rect(l.x-8,l.y+5,16,2,'#34251d',1)}}
+  if(l.type==='chest'){circ(l.x,l.y+7,15,'rgba(0,0,0,.24)');if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,l.rare?510:275,500,225,125,l.x-19,l.y-15,38,30);else{rect(l.x-9,l.y-7,18,15,l.rare?'#633c91':'#81512b',3);rect(l.x-9,l.y-7,18,6,l.rare?'#a66be0':'#b47b42',3);rect(l.x-2,l.y-1,4,5,l.rare?'#f3c7ff':'#f4d27c',1);rect(l.x-8,l.y+5,16,2,'#34251d',1)}}
   else if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);gunModel(l.gun,l.x,l.y,-.18,true)}
-  else if(l.type==='med'){if(spriteAtlas.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,285,625,135,140,l.x-14,l.y-14,28,28);else{rect(l.x-11,l.y-11,22,22,'#f6f6f0',4);rect(l.x-7,l.y-2.5,14,5,'#d9342b',0);rect(l.x-2.5,l.y-7,5,14,'#d9342b',0)}}
+  else if(l.type==='med'){if(spriteAtlas?.complete&&spriteAtlas.naturalWidth)g.drawImage(spriteAtlas,285,625,135,140,l.x-14,l.y-14,28,28);else{rect(l.x-11,l.y-11,22,22,'#f6f6f0',4);rect(l.x-7,l.y-2.5,14,5,'#d9342b',0);rect(l.x-2.5,l.y-7,5,14,'#d9342b',0)}}
   else{circ(l.x,l.y,12,'#3b7ddd');circ(l.x,l.y,6,'#bcd8ff')}
  }
  for(const e of ents){
