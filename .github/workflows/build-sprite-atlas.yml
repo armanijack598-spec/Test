@@ -1,0 +1,40 @@
+name: Build transparent sprite atlas
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "assets/last-circle-atlas.png"
+      - "scripts/process-sprite-atlas.py"
+      - ".github/workflows/build-sprite-atlas.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install image processing dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Pillow>=10,<12" "rembg[cpu]>=2.0.60"
+      - name: Remove card backgrounds and pack sprites
+        run: python scripts/process-sprite-atlas.py
+      - name: Commit generated transparent atlas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/last-circle-sprites-transparent.png assets/last-circle-sprites-transparent.json
+          if git diff --cached --quiet; then
+            echo "Generated atlas is unchanged."
+          else
+            git commit -m "Generate compact transparent sprite atlas"
+            git push
+          fi
