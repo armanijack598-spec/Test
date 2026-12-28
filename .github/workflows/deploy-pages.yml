@@ -29,6 +29,18 @@ jobs:
           gzip -dc restore.gz > index.html
           test -s index.html
           grep -q '<title>Last Circle</title>' index.html
+      - name: Apply game enhancements
+        run: |
+          python3 scripts/enhance_game.py
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("index.html").read_text()
+          js=s.split("<script>",1)[1].split("</script>",1)[0]
+          Path("/tmp/last-circle.js").write_text(js)
+          PY
+          node --check /tmp/last-circle.js
+          grep -q 'Pulse Blaster' index.html
+          grep -q 'interceptPoint' index.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site
