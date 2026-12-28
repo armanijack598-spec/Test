@@ -39,10 +39,10 @@ rep("if(lock)P.a=Math.atan2(lock.y-P.y,lock.x-P.x);",
   const dx=lock.x-P.x,dy=lock.y-P.y,dist=Math.hypot(dx,dy);
   const rangeFade=1-clamp((dist-360)/760,0,1);
   const delta=Math.atan2(Math.sin(desired-P.a),Math.cos(desired-P.a));
-  const cone=0.95+0.28*rangeFade;
+  const cone=1.12+0.34*rangeFade;
   if(Math.abs(delta)<cone){
-   const strength=(0.20+0.48*rangeFade)*(1-Math.abs(delta)/cone*.32);
-   const maxTurn=(2.8+5.2*rangeFade)*dt;
+   const strength=(0.32+0.60*rangeFade)*(1-Math.abs(delta)/cone*.24);
+   const maxTurn=(4.2+7.8*rangeFade)*dt;
    P.a+=clamp(delta*strength,-maxTurn,maxTurn);
   }
  }""","Fortnite-style soft aim tracking")
