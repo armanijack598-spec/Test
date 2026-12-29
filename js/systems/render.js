@@ -107,7 +107,7 @@ export function createRenderer(ctx) {
         const t=tile.getContext('2d');
         let seed=572;
         const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-        t.fillStyle='#709c61';t.fillRect(0,0,640,640);
+        t.fillStyle='#86b957';t.fillRect(0,0,640,640);
         for(let i=0;i<240;i++){
           const x=rand()*640,y=rand()*640,r=20+rand()*64;
           t.fillStyle=i%2?'#285e4713':'#dae67c16';
@@ -125,7 +125,7 @@ export function createRenderer(ctx) {
         meadow=g.createPattern(tile,'repeat');
       }
     }
-    g.fillStyle=meadow||'#709c61';g.fillRect(0,0,size,size);
+    g.fillStyle=meadow||'#86b957';g.fillRect(0,0,size,size);
   }
   function pickup(l,time){
     const {x,y,gun}=l,color=ctx.GUNS[gun.k].col;
@@ -165,7 +165,7 @@ export function createRenderer(ctx) {
   const floors={cabin:'#b49a72',utility:'#b0bcc0',warehouse:'#9aa7ab',glasshouse:'#b0cdb5',market:'#cfb995',station:'#c8baaa',adobe:'#d3ae7d',lab:'#b4ced0'};
   function street(r,minX,maxX,minY,maxY){
     if(r.x+r.w<minX||r.x>maxX||r.y+r.h<minY||r.y>maxY)return;
-    rect(r.x-6,r.y-6,r.w+12,r.h+12,'#52615b',3);rect(r.x,r.y,r.w,r.h,'#8c9190',0);
+    rect(r.x-6,r.y-6,r.w+12,r.h+12,'#626d55',3);rect(r.x,r.y,r.w,r.h,'#a6a99e',0);
     if(r.axis==='h'){rect(r.x,r.y+9,r.w,3,'#c8c2ab',0);rect(r.x,r.y+r.h-12,r.w,3,'#c8c2ab',0);for(let x=r.x+22+Math.max(0,Math.floor((minX-r.x-22)/66))*66;x<Math.min(r.x+r.w-20,maxX+66);x+=66)rect(x,r.y+r.h/2-2,34,4,'#e0d4a4',1);}
     else{rect(r.x+9,r.y,3,r.h,'#c8c2ab',0);rect(r.x+r.w-12,r.y,3,r.h,'#c8c2ab',0);for(let y=r.y+22+Math.max(0,Math.floor((minY-r.y-22)/66))*66;y<Math.min(r.y+r.h-20,maxY+66);y+=66)rect(r.x+r.w/2-2,y,4,34,'#e0d4a4',1);}
   }
@@ -173,9 +173,21 @@ export function createRenderer(ctx) {
     const g=ctx.g,{x,y,rx,ry,kind}=n;g.fillStyle=kind==='ridge'?'#a6977a':kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(x,y,rx,ry,.16,0,Math.PI*2);g.fill();
     g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();
   }
+  function districtGround(g,d,ox,oy,k){
+    const palette={grove:'#a4c875',gardens:'#b2d47d',works:'#b7c7bd',yards:'#b7bdb4',crossing:'#dfc99b',station:'#dac6a1',basin:'#efd08d',quarry:'#c7b69a',relay:'#c4d5d6'};
+    g.save();g.translate(ox+d.cx*k,oy+d.cy*k);g.scale(k,k);
+    g.beginPath();
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24,shape=1+.045*Math.sin(a*5+d.cx)+.025*Math.cos(a*7+d.cy);
+      const x=Math.cos(a)*d.w*.64*shape,y=Math.sin(a)*d.h*.64*shape;
+      if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+    }
+    g.closePath();g.fillStyle=palette[d.theme]||d.ground;g.fill();
+    g.strokeStyle='#506c3d';g.lineWidth=5;g.stroke();g.restore();
+  }
   function siteGround(d){
-    const g=ctx.g;rect(d.x0-12,d.y0-12,d.w+24,d.h+24,'#526c55',58);
-    rect(d.x0,d.y0,d.w,d.h,d.ground,52);
+    const g=ctx.g;// Organic, deterministic district silhouettes, shared with the overview.
+    districtGround(g,d,0,0,1);
     g.save();g.globalAlpha=.22;
     if(['grove','gardens'].includes(d.theme)){
       for(let x=d.x0+45;x<d.x0+d.w-40;x+=110){rect(x,d.y0+30,6,d.h-60,'#4b6745',2);rect(x+8,d.y0+30,2,d.h-60,'#d9e7a8',1);}
@@ -316,10 +328,10 @@ function draw(){
 }
 function mapGraphic(mx,my,m,full=false){
  const {g,zone:z,P,W,mapLayout:layout}=ctx,k=m/W;
- g.save();g.beginPath();g.rect(mx,my,m,m);g.clip();rect(mx,my,m,m,'#719360',0);
+ g.save();g.beginPath();g.rect(mx,my,m,m);g.clip();rect(mx,my,m,m,'#86b957',0);
  if(layout){
    for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
-   for(const d of layout.sites)rect(mx+d.x0*k,my+d.y0*k,d.w*k,d.h*k,d.ground,full?5:1);
+   for(const d of layout.sites)districtGround(g,d,mx,my,k);
    for(const r of layout.roads)rect(mx+r.x*k,my+r.y*k,r.w*k,r.h*k,'#777f7c',0);
    for(const p of ctx.buildings)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),'#3b4c4b',0);
    if(full){for(const p of ctx.walls)if(p.kind)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),p.col||'#647d6e',1);for(const b of ctx.bushes)if(b.r>=30)circ(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),'#3c6746');}
