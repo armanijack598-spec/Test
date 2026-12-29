@@ -16,6 +16,26 @@ export function createRenderer(ctx) {
     const p=itemCells[kind];
     if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p){
       ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);
+      return;
+    }
+    // The original 4x3 sheet has no dedicated crate or bush tiles.
+    // Draw those two world props procedurally instead of sampling unrelated atlas cells.
+    const g=ctx.g;
+    if(kind==='crate'){
+      g.save();g.translate(x,y);
+      g.fillStyle='#76502f';g.strokeStyle='#392719';g.lineWidth=4;
+      g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);
+      g.strokeStyle='#c18a4b';g.lineWidth=5;
+      g.beginPath();g.moveTo(-w/2+5,-h/2+5);g.lineTo(w/2-5,h/2-5);g.moveTo(w/2-5,-h/2+5);g.lineTo(-w/2+5,h/2-5);g.stroke();
+      g.restore();return;
+    }
+    if(kind==='bush'){
+      g.save();g.translate(x,y);
+      g.fillStyle='rgba(25,55,29,.28)';g.beginPath();g.ellipse(3,h*.12,w*.52,h*.38,0,0,Math.PI*2);g.fill();
+      for(const [ox,oy,rx,ry,color] of [[-.22,-.05,.34,.34,'#416d38'],[.16,-.12,.36,.39,'#5c873f'],[0,.12,.38,.32,'#73994c'],[.28,.08,.25,.27,'#527b39']]){
+        g.fillStyle=color;g.beginPath();g.ellipse(ox*w,oy*h,rx*w,ry*h,0,0,Math.PI*2);g.fill();
+      }
+      g.restore();
     }
   }
   function gunModel(gun,x,y,angle=0,ground=false){
