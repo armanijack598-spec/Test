@@ -1,10 +1,10 @@
-import {activeGun,activeItem,cycleSlot,useSlot,dropSlot} from "./inventory.js";
+import {activeGun,cycleSlot,useSlot,dropSlot} from "./inventory.js";
 export function createCombatSystem(ctx) {
   const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
   function reload(e) { const w=activeGun(e); if(w&&!e.rel&&e.ammoReserve>0&&w.ammo<ctx.GUNS[w.k].mag){e.reloadItem=w;e.rel=ctx.GUNS[w.k].rel;} }
   function fire(e, followUp=false) {
     if(e.cd>0||e.rel>0)return;
-    const w=activeGun(e);if(!w){if(activeItem(e)&&useSlot(e))e.cd=.5;return;}
+    const w=activeGun(e);if(!w)return;
     const s=ctx.GUNS[w.k];
     if (w.ammo <= 0) { reload(e); return; }
     w.ammo--;

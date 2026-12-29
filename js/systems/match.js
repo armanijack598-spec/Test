@@ -12,7 +12,7 @@ export const DISTRICTS = [
 ];
 
 export function createMatchSystem(ctx) {
-  function start(deployment = "random", skin = "classic") {
+  function start(deployment = "random", cosmeticColor = "#ff5a36") {
     ctx.world.reset();
     ctx.buildings = []; ctx.bushes = []; ctx.loot = []; ctx.shots = []; ctx.fx = []; ctx.feed = []; ctx.time = 0;
     // Houses with doorways, then loose crates.
@@ -25,14 +25,14 @@ export function createMatchSystem(ctx) {
       const y = clustered ? district.y * ctx.W + ctx.rnd(-620, 620) - h/2 : ctx.rnd(100, ctx.W - 340);
       if (ctx.walls.some(o => x < o.x + o.w + 70 && x + w + 70 > o.x && y < o.y + o.h + 70 && y + h + 70 > o.y)) continue;
       const d = 70, a = (w - d) / 2; made++;
-      ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a",floor:district.id==="yards"||district.id==="relay"?"stone_floor":"wood_floor"});
+      ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a"});
       [{x,y,w:a,h:t},{x:x+w-a,y,w:a,h:t},{x,y:y+h-t,w:a,h:t},{x:x+w-a,y:y+h-t,w:a,h:t},{x,y:y+t,w:t,h:h-2*t},{x:x+w-t,y:y+t,w:t,h:h-2*t}].forEach(ctx.addWall);
       const p={x:x+ctx.rnd(45,w-45),y:y+ctx.rnd(45,h-45)};
       if(Math.random()<.65)ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
       if(Math.random()<.18)ctx.loot.push({x:x+w/2,y:y+h/2,type:rollSupply(),count:1});
     }
-    for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1, kind:i%4===0?"rock":"crate" }); }
-    for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52), kind:i%4===0?"tree":"bush" });
+    for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1 }); }
+    for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52) });
     // Consumables and ammo are primarily chest rewards. Only a small subset spawns loose.
     for(let i=0;i<60;i++)ctx.loot.push({...ctx.freeSpot(),type:'gun',gun:ctx.gun(ctx.pickGun())});
     for(let i=0;i<12;i++)ctx.loot.push({...ctx.freeSpot(),type:rollSupply(),count:1});
@@ -49,7 +49,7 @@ export function createMatchSystem(ctx) {
       ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
-    ctx.P = ctx.ents[0]; ctx.P.skin=skin==="explorer"?"explorer":"classic"; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
+    ctx.P = ctx.ents[0]; ctx.P.col=cosmeticColor; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
     ctx.input.lock = null;
     for (const k in ctx.input.keys) delete ctx.input.keys[k];
     for (const k in ctx.input.sticks) delete ctx.input.sticks[k];

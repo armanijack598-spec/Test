@@ -1,3 +1,5 @@
+import {createProfile} from './systems/profile.js';
+import {createLobbyUI} from './systems/lobby.js';
 import { EXOTICS, W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
 import { createWorld } from "./systems/world.js";
@@ -48,7 +50,7 @@ const renderContext={
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
   GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
-  nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap,selectItem,inventoryOpen:()=>inventoryUI.open
+  nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap,selectItem,useSelected,inventoryOpen:()=>inventoryUI.open
 };
 const {circ,rect,text}=createCanvasTools(g,TAU);
 renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
@@ -93,6 +95,9 @@ function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.che
 
 let evaluationMode=false;
 const ui = id => document.getElementById(id);
+let storage;try{storage=globalThis.localStorage;}catch{}
+const profile=createProfile(storage);
+const lobbyUI=createLobbyUI({profile});
 let audio=null;
 function unlockAudio(){
   if(!ui('sound')?.checked)return;
@@ -118,9 +123,19 @@ function playCue(kind){
 }
 ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
-function newGame(deployment = ui('deployment')?.value || 'random', skin = ui('explorer-skin')?.checked ? 'explorer' : 'classic'){evaluationMode=false;match.start(deployment,skin);playCue('deploy');}
+function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;match.start(deployment,profile.equipped.color);playCue('deploy');}
+function showLobbyPanel(){
+  card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
+}
+function showResultPanel(){
+  card.classList?.remove('lobby-active');lobbyUI.hide();if(ui('box'))ui('box').hidden=false;
+}
+function showErrorPanel(){
+  showResultPanel();if(ui('results'))ui('results').hidden=true;
+  if(ui('replay'))ui('replay').textContent='Try again';
+}
 function showResults(){
-  state='over'; card.style.display='flex';
+  state='over'; card.style.display='flex';showResultPanel();
   if(ui('watch-controls'))ui('watch-controls').hidden=true;
   if(ui('spectate'))ui('spectate').hidden=ents.filter(e=>e.hp>0).length<2;
 }
@@ -143,11 +158,7 @@ ui('watch-next')?.addEventListener('click',()=>cycleSpectator(1));
 ui('watch-exit')?.addEventListener('click',showResults);
 function showLobby(){
   inventoryUI.close();state='menu'; card.style.display='flex';
-  ui('title').textContent='Last Circle';
-  ui('msg').textContent='Choose your starting district, or let the island decide.';
-  ui('go').textContent='Deploy';
-  if(ui('setup'))ui('setup').hidden=false;
-  if(ui('results'))ui('results').hidden=true;
+  ui('go').textContent='Deploy';showLobbyPanel();
 }
 ui('lobby')?.addEventListener('click', showLobby);
 
@@ -165,11 +176,8 @@ export function move(e,dx,dy){
 function nearGun(e){return inventory.nearItem(e)}
 function autoTake(e){return inventory.autoTake(e)}
 function takeGun(e,l){return inventory.takeItem(e,l,true)}
-function selectItem(e,index){
-  if(!e.slots[index])return;
-  if(e===P&&e.cur===index){inventoryUI.show(index);return;}
-  selectSlot(e,index);
-}
+function selectItem(e,index){if(e.slots[index])selectSlot(e,index);}
+function useSelected(e){return !!(e&&e.hp>0&&state==='play'&&useSlot(e,e.cur));}
 function toggleInventory(){inventoryUI.toggle();}
 function end(win,place){if(!evaluationMode)match.end(win,place)}
 
@@ -179,7 +187,7 @@ function end(win,place){if(!evaluationMode)match.end(win,place)}
 
 const inputContext={
   cv, get state(){return state}, get P(){return P}, get time(){return time}, get W_(){return W_},
-  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,toggleInventory,inventoryOpen:()=>inventoryUI.open, toggleSpawnMenu:()=>spawnMenu?.toggle()
+  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,useSelected,toggleInventory,inventoryOpen:()=>inventoryUI.open, toggleSpawnMenu:()=>spawnMenu?.toggle()
 };
 const renderer=createRenderer(renderContext);
 const draw=renderer.draw;
@@ -212,9 +220,13 @@ const updatePlayer=playerSystem.updatePlayer;
 const matchContext={
   W,rnd,dist,world,addWall,freeSpot,gun,pickGun,addChests,cam,card,
   get buildings(){return buildings},set buildings(v){buildings=v},
-  onStart(){inventoryUI.close();spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
+  onStart(){inventoryUI.close();lobbyUI.hide();if(ui('box'))ui('box').hidden=true;spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
   onEnd({win,place,seconds,kills}){
     inventoryUI.close();
+    showResultPanel();
+    const reward=profile.award({win,place,seconds});
+    if(ui('match-rewards'))ui('match-rewards').textContent='+'+reward.xp+' XP · +'+reward.tokens+' tokens';
+    if(ui('replay'))ui('replay').textContent='Play again';
     playCue('result');
     if(ui('spectate'))ui('spectate').hidden=win||ents.filter(e=>e.hp>0).length<2;
     if(ui('setup'))ui('setup').hidden=true;
@@ -250,7 +262,7 @@ function update(dt){
 
 
 
-bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
+window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

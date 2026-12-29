@@ -20,7 +20,7 @@
 <section id="inventory-panel" hidden aria-label="Inventory">
   <div class="inventory-window">
     <header class="inv-header"><h2>Inventory</h2><button id="inventory-close" type="button" aria-label="Close inventory">✕</button></header>
-    <div class="inv-reserve"><img src="./assets/sprites/ammo_box.png?v=hybrid1" alt=""><div><span>Ammo reserve</span><strong id="inventory-ammo">0</strong></div></div>
+    <div class="inv-reserve"><img src="./assets/sprites/ammo_box.png?v=classic3" alt=""><div><span>Ammo reserve</span><strong id="inventory-ammo">0</strong></div></div>
     <div id="inventory-slots" class="inv-slots" aria-label="Five item slots"></div>
     <p id="inventory-hint" class="inv-hint"></p>
     <div id="inventory-details" class="inv-details" aria-live="polite"></div>
@@ -33,34 +33,52 @@
   <button id="watch-next" type="button" aria-label="Next contestant">›</button>
   <button id="watch-exit" type="button">Exit</button>
 </div>
-<div id="card"><div id="box">
-<h1 id="title">Last Circle</h1>
-<p id="msg">Choose your starting district, or let the island decide.</p>
-<section id="setup">
-<div class="match-facts"><span>Solo</span><span>30 contestants</span><span>Procedural island</span></div>
-<label class="field-label" for="deployment">Starting district</label>
-<select id="deployment">
-  <option value="random">Random deployment</option>
-  <option value="grove">Copper Grove</option>
-  <option value="yards">Slate Yards</option>
-  <option value="basin">Sunset Basin</option>
-  <option value="relay">Northstar Relay</option>
-  <option value="crossing">Willow Crossing</option>
-</select>
-<label class="sound-setting"><input id="explorer-skin" type="checkbox"> Illustrated explorer skin</label>
-<label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label>
-<details class="controls"><summary>Controls</summary>
-<p><b>Touch:</b> left thumb moves, hold FIRE to shoot. Auto aim locks onto enemies; drag from FIRE to aim yourself. Tap an item slot to equip; tap the selected item again to inspect it. Open Inventory to move, use or drop items. Supplies are stored until used; ammo goes into your reserve. Move close to a chest, then tap OPEN (or press F) and stay nearby briefly while it opens. Chests do not open automatically.</p>
-<p><b>Keyboard:</b> WASD move, mouse or Space to fire, T auto aim on/off, H heal, 1–5 select a slot, Q or scroll to cycle, I open inventory, F open a nearby chest, E take or replace with a nearby item, R reload. Use the selected consumable with FIRE or Space.</p>
-</details>
+<div id="card">
+<section id="lobby-shell" aria-label="Last Circle lobby">
+  <header class="lobby-header">
+    <div class="lobby-brand"><span class="lobby-mark"></span><strong>LAST CIRCLE</strong></div>
+    <div class="lobby-balance"><span id="lobby-level">Tier 0</span><span><strong id="lobby-tokens">0</strong> tokens</span></div>
+  </header>
+  <nav id="lobby-nav" class="lobby-nav" aria-label="Lobby navigation" role="tablist">
+    <button id="lobby-tab-play" role="tab" type="button">Play</button>
+    <button id="lobby-tab-locker" role="tab" type="button">Locker</button>
+    <button id="lobby-tab-pass" role="tab" type="button">Battle Pass</button>
+    <button id="lobby-tab-shop" role="tab" type="button">Shop</button>
+    <button id="lobby-tab-stats" role="tab" type="button">Career</button>
+  </nav>
+  <main class="lobby-content">
+    <section id="lobby-play" class="lobby-play" role="tabpanel" aria-labelledby="lobby-tab-play">
+      <div class="play-info lobby-panel">
+        <span class="lobby-kicker">SOLO</span><h2>Last Circle</h2>
+        <p>30 contestants · Procedural island</p>
+        <label class="field-label" for="deployment">Starting district</label>
+        <select id="deployment">
+          <option value="random">Random deployment</option><option value="grove">Copper Grove</option><option value="yards">Slate Yards</option><option value="basin">Sunset Basin</option><option value="relay">Northstar Relay</option><option value="crossing">Willow Crossing</option>
+        </select>
+        <button id="go" type="button" class="deploy-button">Deploy</button>
+        <label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label>
+        <details class="controls"><summary>Controls</summary><p>Touch: drag to move, tap a hotbar slot to select, then tap USE to consume. Hold FIRE for an equipped weapon. Open Inventory and drag items between slots. Tap OPEN near chests.</p><p>Keyboard: WASD move, 1–5 select, Q cycle, I inventory, U use item, H heal, F open chest, E take item, R reload, T aim.</p></details>
+      </div>
+      <div class="lobby-stage"><div class="stage-grid"></div><div class="stage-ring"></div><canvas id="lobby-avatar" width="240" height="240" aria-label="Equipped character preview"></canvas><div class="stage-label"><span>Equipped outfit</span><strong id="lobby-name">Ember</strong></div></div>
+      <aside class="lobby-panel lobby-progress-panel"><h3>Reward track</h3><strong id="lobby-xp">0 XP</strong><progress id="lobby-progress" max="100" value="0"></progress><span id="lobby-next"></span><div class="summary-stats"><div><strong id="lobby-wins">0</strong><span>Wins</span></div><div><strong id="lobby-matches">0</strong><span>Matches</span></div></div></aside>
+    </section>
+    <section id="lobby-locker" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-locker"><h2>Locker</h2><p>Select an unlocked outfit. Colors are cosmetic only.</p><div id="lobby-locker-grid" class="cosmetic-grid"></div></section>
+    <section id="lobby-pass" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-pass"><h2>Battle Pass</h2><p>Free reward track. Earn XP by completing matches. Rewards unlock at fixed milestones.</p><div id="lobby-tier-grid" class="tier-grid"></div></section>
+    <section id="lobby-shop" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-shop"><h2>Shop</h2><p>Unlock cosmetic colors using tokens earned in matches. No real-money purchases.</p><div id="lobby-shop-grid" class="cosmetic-grid"></div></section>
+    <section id="lobby-stats" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-stats"><h2>Career</h2><div class="career-grid"><div><strong id="stats-matches">0</strong><span>Matches</span></div><div><strong id="stats-wins">0</strong><span>Wins</span></div><div><strong id="stats-top10">0</strong><span>Top 10</span></div><div><strong id="stats-best">—</strong><span>Best placement</span></div><div><strong id="stats-xp">0</strong><span>XP earned</span></div></div></section>
+  </main>
 </section>
-<section id="results" hidden aria-label="Match statistics">
-  <div class="result-grid"><div><strong id="placement">—</strong><span>Placement</span></div><div><strong id="duration">—</strong><span>Time</span></div><div><strong id="eliminations">—</strong><span>Eliminations</span></div></div>
-  <button id="spectate" type="button" class="secondary">Watch remaining contestants</button>
+<div id="box" hidden>
+  <h1 id="title">Last Circle</h1><p id="msg"></p>
+  <section id="results" aria-label="Match statistics">
+    <div class="result-grid"><div><strong id="placement">—</strong><span>Placement</span></div><div><strong id="duration">—</strong><span>Time</span></div><div><strong id="eliminations">—</strong><span>Eliminations</span></div></div>
+    <p id="match-rewards" class="match-rewards"></p>
+    <button id="spectate" type="button" class="secondary">Watch remaining contestants</button>
+  </section>
+  <button id="replay" type="button">Play again</button>
   <button id="lobby" type="button" class="secondary">Return to lobby</button>
-</section>
-<button id="go" type="button">Deploy</button>
-</div></div>
+</div>
+</div>
 </div>
 <script type="module" src="./js/game.js"></script>
 </body>

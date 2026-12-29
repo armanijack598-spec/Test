@@ -7,7 +7,7 @@ export function createInventoryUI(ctx){
   const root=get('inventory-panel'),toggle=get('inventory-toggle');
   if(!root||!toggle)return {open:false,show(){},close(){},toggle(){},update(){}};
   const slots=get('inventory-slots'),details=get('inventory-details'),reserve=get('inventory-ammo'),move=get('inventory-move'),equip=get('inventory-equip'),use=get('inventory-use'),drop=get('inventory-drop');
-  let open=false,selected=0,moving=null,signature='',drag=-1;
+  let open=false,selected=0,moving=null,signature='',pointer=null,suppressClick=false;
   function imageFor(item){
     const img=document.createElement('img');img.src=spritePath(itemSprite(item));img.alt='';img.draggable=false;
     return img;
@@ -17,12 +17,50 @@ export function createInventoryUI(ctx){
     else selected=i;
     update(true);
   }
+  function hitSlot(x,y){
+    return cells.findIndex(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});
+  }
+  function clearDrag(){
+    if(!pointer)return;
+    const {from,id}=pointer;pointer=null;
+    const source=cells[from];try{source.releasePointerCapture?.(id);}catch{}
+    source.classList.remove?.('drag-source');
+    for(const cell of cells)cell.classList.remove?.('drop-target');
+  }
   const cells=Array.from({length:SLOT_COUNT},(_,i)=>{
-    const b=document.createElement('button');b.type='button';b.className='inv-slot';b.addEventListener('click',()=>pick(i));
-    b.addEventListener('dragstart',ev=>{if(!ctx.P.slots[i]){ev.preventDefault();return;}drag=i;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',String(i));});
-    b.addEventListener('dragover',ev=>{if(drag>=0)ev.preventDefault();});
-    b.addEventListener('drop',ev=>{ev.preventDefault();if(drag>=0){ctx.swap(drag,i);selected=i;drag=-1;moving=null;update(true);}});
-    b.addEventListener('dragend',()=>{drag=-1;});slots.appendChild(b);return b;
+    const b=document.createElement('button');b.type='button';b.className='inv-slot';b.draggable=false;
+    b.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}pick(i);});
+    b.addEventListener('pointerdown',ev=>{
+      if(ev.button!==undefined&&ev.button!==0||pointer)return;
+      suppressClick=false;
+      if(!ctx.P.slots[i])return;
+      pointer={id:ev.pointerId,from:i,item:ctx.P.slots[i],x:ev.clientX,y:ev.clientY,dragging:false};
+      try{b.setPointerCapture?.(ev.pointerId);}catch{}
+    });
+    b.addEventListener('pointermove',ev=>{
+      if(pointer?.id!==ev.pointerId)return;
+      const p=pointer;
+      if(!p.dragging&&Math.hypot(ev.clientX-p.x,ev.clientY-p.y)>7){
+        p.dragging=true;b.classList.add?.('drag-source');
+      }
+      if(!p.dragging)return;
+      ev.preventDefault();
+      const dest=hitSlot(ev.clientX,ev.clientY);
+      cells.forEach((cell,index)=>cell.classList.toggle('drop-target',index===dest&&index!==p.from));
+    });
+    b.addEventListener('pointerup',ev=>{
+      if(pointer?.id!==ev.pointerId)return;
+      const p=pointer,wasDrag=p.dragging,dest=hitSlot(ev.clientX,ev.clientY);
+      clearDrag();
+      if(!wasDrag)return;
+      suppressClick=true;ev.preventDefault();
+      if(dest>=0&&dest!==p.from&&ctx.P.slots[p.from]===p.item){ctx.swap(p.from,dest);selected=dest;moving=null;}
+      update(true);
+    });
+    b.addEventListener('pointercancel',ev=>{if(pointer?.id===ev.pointerId){suppressClick=false;clearDrag();}});
+    b.addEventListener('lostpointercapture',ev=>{if(pointer?.id===ev.pointerId){clearDrag();}});
+    b.addEventListener('contextmenu',ev=>ev.preventDefault());
+    slots.appendChild(b);return b;
   });
   function addText(parent,tag,text,className){
     const el=document.createElement(tag);el.textContent=text;if(className)el.className=className;parent.appendChild(el);return el;
@@ -36,7 +74,7 @@ export function createInventoryUI(ctx){
     reserve.textContent=p.ammoReserve+' / '+AMMO_LIMIT;
     for(let i=0;i<SLOT_COUNT;i++){
       const item=p.slots[i],b=cells[i];b.replaceChildren();b.classList.toggle('selected',i===selected);b.classList.toggle('equipped',i===p.cur);b.classList.toggle('moving',i===moving);
-      b.draggable=!!item;b.style.setProperty('--rarity',isGun(item)?GUNS[item.k].col:'#8cbcaf');
+      b.draggable=false;b.style.setProperty('--rarity',isGun(item)?GUNS[item.k].col:'#8cbcaf');
       b.setAttribute('aria-label','Slot '+(i+1)+': '+itemName(item));b.setAttribute('aria-pressed',String(i===selected));
       addText(b,'span',String(i+1),'inv-number');
       if(item){b.appendChild(imageFor(item));addText(b,'span',isGun(item)?String(item.ammo):'×'+item.count,'inv-count');}
@@ -65,13 +103,13 @@ export function createInventoryUI(ctx){
     }else{addText(details,'h3','Empty slot '+(selected+1));addText(details,'p','Pick up an item or move one here.');}
     equip.disabled=!item||selected===p.cur;use.hidden=!item||isGun(item);use.disabled=!item||!canUse(p,item?.type);drop.disabled=!item;
     move.disabled=!item&&moving===null;move.textContent=moving===null?'Move to slot':'Cancel move';
-    get('inventory-hint').textContent=moving===null?'Tap to inspect. Drag items or choose Move to slot.':'Choose another slot to swap or move.';
+    get('inventory-hint').textContent=moving===null?'Tap to inspect. Hold and drag items to another slot, or choose Move to slot.':'Choose another slot to swap or move.';
   }
   function show(index=ctx.P.cur){
     if(ctx.state!=='play')return;
-    open=true;selected=index;moving=null;root.hidden=false;ctx.clearInput();update(true);
+    clearDrag();suppressClick=false;open=true;selected=index;moving=null;root.hidden=false;ctx.clearInput();update(true);
   }
-  function close(){open=false;moving=null;root.hidden=true;ctx.clearInput();}
+  function close(){clearDrag();suppressClick=false;open=false;moving=null;root.hidden=true;ctx.clearInput();}
   toggle.addEventListener('click',()=>open?close():show());
   get('inventory-close').addEventListener('click',close);
   move.addEventListener('click',()=>{moving=moving===null?selected:null;update(true);});

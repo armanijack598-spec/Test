@@ -36,8 +36,10 @@ console.log('Inventory regression passed: capacity, stacks, selection, reorder, 
 // drag reorder, equip/use/drop, and reserve display without a browser binary.
 const {createInventoryUI}=await import('../js/systems/inventory-ui.js');
 class Element {
-  constructor(){this.children=[];this.listeners={};this.classList={toggle:noop};this.style={setProperty:noop};this.hidden=false;}
-  appendChild(el){this.children.push(el);return el;}
+  constructor(){this.children=[];this.listeners={};this.classList={toggle:noop,add:noop,remove:noop};this.style={setProperty:noop};this.hidden=false;}
+  appendChild(el){el.index=this.children.length;this.children.push(el);return el;}
+  getBoundingClientRect(){return {left:(this.index||0)*60,top:0,right:(this.index||0)*60+56,bottom:56};}
+  setPointerCapture(){} releasePointerCapture(){}
   replaceChildren(){this.children=[];}
   addEventListener(name,fn){this.listeners[name]=fn;}
   setAttribute(name,value){this[name]=value;}
@@ -57,8 +59,10 @@ assert.equal(player.slots[3].k,'frostbite');assert.equal(player.cur,3);
 dom['inventory-slots'].children[1].click();assert.match(allText(dom['inventory-details']),/Medkit/);
 dom['inventory-use'].click();assert.ok(player.heal>0);
 dom['inventory-drop'].click();assert.equal(player.slots[1],null);assert.equal(player.heal,0);
-const cell=dom['inventory-slots'].children[3];cell.listeners.dragstart({dataTransfer:{setData:noop},preventDefault:noop});
-dom['inventory-slots'].children[4].listeners.drop({preventDefault:noop});
+const cell=dom['inventory-slots'].children[3];
+const touch=(x,id=7)=>({pointerId:id,pointerType:'touch',button:0,clientX:x,clientY:20,preventDefault:noop});
+cell.listeners.pointerdown(touch(190));cell.listeners.pointermove(touch(250));cell.listeners.pointerup(touch(250));
 assert.equal(player.slots[4].k,'frostbite');assert.equal(player.cur,4);
+const last=dom['inventory-slots'].children[4];last.listeners.pointerdown(touch(250,8));last.listeners.pointermove(touch(130,8));last.listeners.pointercancel(touch(130,8));assert.equal(player.slots[4].k,'frostbite','cancelled drag leaves inventory unchanged');
 state='over';panel.update();assert.equal(panel.open,false);assert.ok(clears>0);
 console.log('Inventory UI controller passed: inspection, touch swap, drag/drop, use, drop, reserve display and match-end closure.');

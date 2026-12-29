@@ -13,6 +13,7 @@ export function createInputSystem(ctx) {
     if (ev.code === 'F2') { ev.preventDefault(); ctx.toggleSpawnMenu?.(); return; }
     if (ev.code === 'Escape') { ctx.toggleSpawnMenu?.(false); return; }
     if (ev.code.startsWith('Arrow') || ev.code === 'Space') ev.preventDefault();
+    if(ev.code==='KeyU'&&!ev.repeat)ctx.useSelected?.(ctx.P);
     if (ev.code === 'KeyH') ctx.startHeal(ctx.P);
     if (ev.code === 'KeyQ') ctx.swap(ctx.P);
     if (ev.code === 'KeyR') ctx.reload(ctx.P);

@@ -7,12 +7,15 @@ export function bootGame(ctx) {
     ctx.msg.textContent = detail;
     ctx.card.style.display = 'flex';
     ctx.state = 'error';
+    ctx.onError?.();
   }
-  ctx.go.addEventListener('click', e => {
+  const begin=e=>{
     e.target.blur();
     try { halted = false; ctx.newGame(); }
     catch (error) { reportError(error); }
-  });
+  };
+  ctx.go.addEventListener('click',begin);
+  ctx.replay?.addEventListener('click',begin);
   addEventListener('error', event => reportError(event.error || event.message));
   addEventListener('unhandledrejection', event => reportError(event.reason));
   let last = performance.now();
@@ -38,6 +41,7 @@ export function bootGame(ctx) {
     ctx.newGame();
     ctx.state = 'menu';
     ctx.card.style.display = 'flex';
+    ctx.onMenu?.();
     ctx.draw();
   } catch (error) {
     reportError(error);

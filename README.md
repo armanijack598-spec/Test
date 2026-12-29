@@ -15,11 +15,14 @@ This project is the original Last Circle game, retaining its original canvas pre
 - A shared finite ammo reserve is separate from the five item slots (36 starting rounds, 360 maximum). Reloads transfer only available stock into the selected item's magazine. Ammo boxes add reserve rather than filling magazines.
 - Every chest awards a consumable and ammo alongside its gun loot; floor consumables and ammo boxes are less common. The inspection panel displays actual item stats and scripted effects.
 
+## Lobby and cosmetics
+- Full Play, Locker, Battle Pass, Shop and Career screens; local profile storage tracks completed matches and fixed XP/token rewards.
+- The reward track and cosmetic shop are free gameplay progression only. Unlocks change colors, not game stats, with no paid purchases or random rewards.
+- Select a hotbar item with a tap, then use the separate USE button for a consumable (U on keyboard). Inventory drag works with touch, mouse or stylus and supports move-to-slot as a fallback.
+
 ## Art pipeline
-- Hybrid art: original bold-outline weapon models, chests, crates, bushes and most supply icons alongside selected illustrated bandages, shield vials, repair kit, Frostbite, trees, rocks and repeating ground/floor textures. Original PNG files retain their exact dimensions; newer sprites are 192 × 192 transparent PNGs.
-- `js/systems/sprites.js` is the single mapping and preload manifest. Standard rarity variants reuse their base sprite; exotic items have separate artwork.
-- Classic character rendering is the default; the illustrated explorer is an optional lobby skin. The newer terrain and floor art stays, with no changes to arena collision or match rules. Both character looks retain their procedural movement effects.
-- `scripts/sprite-test.mjs` validates every registered file, all weapon/supply mappings, unique content, sprite bounds, transparency and visible pixels.
+- All 36 original PNG sprites are restored exactly; original character rendering and procedural ground/floor visuals are restored.
+- The asset manifest shares mappings with the inventory and preserves image aspect ratios.
 
 ## Project layout
 

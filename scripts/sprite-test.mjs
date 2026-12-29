@@ -17,7 +17,7 @@ for(const id of names){
   const b=readFileSync(new URL('../assets/sprites/'+id+'.png',import.meta.url));
   assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
   const hash=createHash('sha256').update(b).digest('hex');assert(!hashes.has(hash),'distinct sprite file: '+id);hashes.add(hash);
-  assert(spritePath(id).endsWith(id+'.png?v=hybrid1'));
+  assert(spritePath(id).endsWith(id+'.png?v=classic3'));
   if(TERRAIN_SPRITES.includes(id))continue;
   const width=b.readUInt32BE(16),height=b.readUInt32BE(20);
   const classic=CLASSIC_SPRITES.includes(id),type=b[25],channels=type===6?4:1;
@@ -44,5 +44,5 @@ for(const id of names){
   }
   assert(opaque>100&&transparent>100&&lit>opaque*.2,id+' must contain colored artwork and transparent space');
 }
-assert.equal(CLASSIC_SPRITES.length,31);assert.equal(ILLUSTRATED_SPRITES.length,11);
-console.log('Hybrid sprite manifest verified: '+CLASSIC_SPRITES.length+' classic + '+ILLUSTRATED_SPRITES.length+' illustrated files, item mappings, dimensions and transparency.');
+assert.equal(CLASSIC_SPRITES.length,36);assert.equal(ILLUSTRATED_SPRITES.length,0);
+console.log('Original sprite manifest verified: '+CLASSIC_SPRITES.length+' classic + '+ILLUSTRATED_SPRITES.length+' illustrated files, item mappings, dimensions and transparency.');
