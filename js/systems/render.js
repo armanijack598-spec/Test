@@ -20,7 +20,9 @@ export function createRenderer(ctx) {
   }
   function gunModel(gun,x,y,angle=0,ground=false){
     const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
-    const key=rawKey==='arc_exotic'?'arc_exotic':rawKey==='rifle_legendary'?'rifle_legendary':(defs[rawKey]?.model||rawKey);
+    // Every rarity variant must resolve through its base weapon model.
+    // In particular, rifle_legendary is a rifle rarity variant, not a separate atlas cell.
+    const key=defs[rawKey]?.model||rawKey;
     const cell=weaponCells[key]||weaponCells[defs[key]?.model]||weaponCells.pistol;
     const g=ctx.g;
     if(!g||!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
