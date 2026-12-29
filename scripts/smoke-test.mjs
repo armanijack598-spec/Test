@@ -76,3 +76,15 @@ assert.equal(diagnostic.card.style.display, 'flex');
 assert.equal(diagnostic.state, 'error');
 assert.equal(typeof scheduledFrame, 'function', 'animation loop must continue scheduling after a render error');
 globalThis.requestAnimationFrame = oldRaf;
+
+// Restart must discard pending chest interactions from the previous match.
+window.__lc.start();
+const pending = game.loot.find(item => item.type === 'chest' && !item.rare);
+assert.ok(pending);
+game.P.x = pending.x; game.P.y = pending.y;
+globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
+window.__lc.start();
+game.P.x = pending.x; game.P.y = pending.y;
+for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
+assert.equal(pending.opened, false, 'restart must discard previous chest interaction');
+console.log('Match reset regression passed.');
