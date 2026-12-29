@@ -58,3 +58,21 @@ assert.ok(game.P.cd > 0, 'Space should trigger the player firing cooldown');
 for (let i = 0; i < 60; i++) window.__lc.step(1 / 60);
 assert.equal(game.state, 'play');
 console.log('Smoke test passed: boot, match start, bot simulation, chest interaction, and player firing.');
+
+
+// Verify that a runtime rendering failure is surfaced and does not silently
+// kill the animation-frame pump.
+const { bootGame } = await import('../js/systems/lifecycle.js');
+let scheduledFrame;
+const oldRaf = globalThis.requestAnimationFrame;
+globalThis.requestAnimationFrame = fn => { scheduledFrame = fn; };
+const diagnostic = { title: { textContent: '' }, msg: { textContent: '' }, card: { style: { display: 'none' } }, go: { addEventListener: (name, fn) => { diagnostic.click = fn; } }, state: 'play', newGame: noop, update: noop, draw: () => { throw new Error('intentional-render-test'); } };
+bootGame(diagnostic);
+const failedFrame = scheduledFrame;
+failedFrame(16);
+assert.equal(diagnostic.title.textContent, 'Game runtime error');
+assert.match(diagnostic.msg.textContent, /intentional-render-test/);
+assert.equal(diagnostic.card.style.display, 'flex');
+assert.equal(diagnostic.state, 'error');
+assert.equal(typeof scheduledFrame, 'function', 'animation loop must continue scheduling after a render error');
+globalThis.requestAnimationFrame = oldRaf;
