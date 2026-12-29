@@ -27,7 +27,7 @@ function resize(){dpr=Math.min(devicePixelRatio||1,2);W_=cv.clientWidth;H_=cv.cl
 addEventListener('resize',resize);resize();
 
 const world=createWorld(W);
-let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false;
+let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false, waypoint=null;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
 const runtimeContext = {
   W, GUNS, rnd, clamp, dist,
@@ -44,9 +44,9 @@ const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
   get P(){return P}, get viewer(){return state==="spectate"?spectator:P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
-  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot},
+  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, get nextResupply(){return nextResupply},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
-  get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
+  get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, get waypoint(){return waypoint}, setWaypoint, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
   GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
@@ -55,16 +55,19 @@ const renderContext={
 const {circ,rect,text}=createCanvasTools(g,TAU);
 renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
 const {gun,pickGun,rarityPick,rarityGun}=createLootTools(GUNS,RARITIES,ODDS,rnd);
-let chests=[],activeChest=null,openingChest=null;
-function addChests(spots){openingChest=null;chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
+const RESUPPLY_TIMES=[35,105];
+let chests=[],activeChest=null,openingChest=null,resupplyIndex=0,nextResupply=RESUPPLY_TIMES[0];
+function addChests(spots){openingChest=null;activeChest=null;resupplyIndex=0;nextResupply=RESUPPLY_TIMES[0];chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
 
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
-function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
+function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96)return;openingChest={chest:c,t:0};}
 function finishChestOpen(c){
   if(!c||c.opened)return;
   c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);
   const drops=[];
-  if(c.rare){
+  if(c.resupply){
+    drops.push({type:'med',count:1},{type:'shield_large',count:1},{type:'ammo_box',amount:Math.round(rnd(64,88))});
+  }else if(c.rare){
     drops.push({type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic'});
     drops.push({type:'gun',gun:gun('pulse_legendary'),rarity:'legendary'});
   }else{
@@ -72,9 +75,11 @@ function finishChestOpen(c){
     if(Math.random()<.42){const r2=rarityPick();drops.push({type:'gun',gun:gun(rarityGun(pickGun(),r2)),rarity:r2.id});}
   }
   // Each chest contains a supply and ammunition; extra supplies appear frequently.
-  drops.push({type:rollSupply(),count:1});
-  if(c.rare||Math.random()<.58)drops.push({type:rollSupply(),count:1});
-  drops.push({type:'ammo_box',amount:Math.round(rnd(c.rare?60:30,c.rare?96:56))});
+  if(!c.resupply){
+    drops.push({type:rollSupply(),count:1});
+    if(c.rare||Math.random()<.58)drops.push({type:rollSupply(),count:1});
+    drops.push({type:'ammo_box',amount:Math.round(rnd(c.rare?60:30,c.rare?96:56))});
+  }
   drops.forEach((drop,j)=>{
     const angle=j*TAU/drops.length;
     const candidate={x:clamp(c.x+Math.cos(angle)*42,35,W-35),y:clamp(c.y+Math.sin(angle)*42,35,W-35)};
@@ -91,7 +96,29 @@ function updateBotChest(e,dt){
   e.chestProgress.t+=dt;
   if(e.chestProgress.t>=.72){e.chestProgress=null;finishChestOpen(c);}
 }
-function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);playCue('chest');}}
+function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(P.hp<=0||state!=='play'||dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);playCue('chest');}}
+
+// Scheduled shared resources appear inside the upcoming safe circle.
+function updateResupply(){
+  if(nextResupply==null||time<nextResupply)return;
+  const safe=zone.to||zone,alive=ents.filter(e=>e.hp>0);
+  for(let i=0;i<160;i++){
+    const angle=rnd(0,TAU),d=Math.sqrt(rnd(0,1))*Math.max(0,safe.r-90);
+    const p={x:safe.x+Math.cos(angle)*d,y:safe.y+Math.sin(angle)*d};
+    if(p.x<90||p.y<90||p.x>W-90||p.y>W-90||dist(p,zone)>zone.r-65||hitsWall(p.x,p.y,65))continue;
+    if(buildings.some(b=>p.x>b.x-65&&p.x<b.x+b.w+65&&p.y>b.y-65&&p.y<b.y+b.h+65))continue;
+    if(bushes.some(b=>dist(p,b)<b.r+45)||loot.some(l=>dist(p,l)<100)||alive.some(e=>dist(p,e)<170))continue;
+    // Prefer a contestable resource rather than an isolated corner of the map.
+    // Fall back to any valid safe spot after the first 100 attempts.
+    if(i<100&&!alive.some(e=>dist(p,e)<=650))continue;
+    const c={...p,type:'chest',rare:false,resupply:true,opened:false};
+    chests.push(c);loot.push(c);
+    feed.unshift({s:'Resupply cache available on the map',t:6});feed.length=Math.min(feed.length,4);
+    resupplyIndex++;nextResupply=RESUPPLY_TIMES[resupplyIndex]??null;
+    return;
+  }
+  nextResupply=time+2;
+}
 
 
 let evaluationMode=false;
@@ -125,7 +152,8 @@ function playCue(kind){
 ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
 function toggleMap(force){mapOpen=typeof force==='boolean'?force:!mapOpen;for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;input.lock=null;}
-function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;mapOpen=false;match.start(deployment,profile.equipped.color);playCue('deploy');}
+function setWaypoint(p){waypoint=p?{x:clamp(p.x,0,W),y:clamp(p.y,0,W)}:null;}
+function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color);playCue('deploy');}
 function showLobbyPanel(){
   card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
 }
@@ -253,6 +281,8 @@ const simulation=createSimulationSystem({
 function update(dt){
   const wasShrinking=zone.shrinking;
   simulation.update(dt);
+  if(waypoint&&dist(P,waypoint)<45)waypoint=null;
+  if(state==='play'||state==='spectate')updateResupply();
   inventoryUI.update();
   if(state==='play'&&!wasShrinking&&zone.shrinking)playCue('zone');
   if(state==='spectate'){
@@ -265,6 +295,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length}}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

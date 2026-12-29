@@ -120,7 +120,15 @@ window.__lc.start('crossing');
 window.__lc.draw();
 const mapButton=window.__lc.buttons.find(b=>b.id==='map');assert.ok(mapButton,'minimap must be tappable');mapButton.act();
 assert.equal(window.__lc.s.mapOpen,true);assert.doesNotThrow(()=>window.__lc.draw());
-assert.equal(window.__lc.buttons.length,1,'only close button usable while map is open');
+assert.deepEqual(window.__lc.buttons.map(b=>b.id),['mapClose','mapPin'],'only map controls usable while map is open');
+const pin=window.__lc.buttons.find(b=>b.id==='mapPin');
+const mapTap={clientX:pin.x+pin.w*.75,clientY:pin.y+pin.h*.25,pointerType:'touch',pointerId:9,preventDefault:noop};
+canvasEvents.get('pointerdown')(mapTap);
+assert.ok(Math.abs(window.__lc.s.waypoint.x-4200)<.01);
+assert.ok(Math.abs(window.__lc.s.waypoint.y-1400)<.01);
+canvasEvents.get('pointerdown')(mapTap);
+assert.equal(window.__lc.s.waypoint,null,'tapping existing waypoint clears it');
+canvasEvents.get('pointerdown')(mapTap);
 const beforeMapX=game.P.x,beforeMapY=game.P.y;
 globalEvents.get('keydown')({code:'KeyW',ctrlKey:false,metaKey:false,preventDefault:noop});
 window.__lc.step(1/60);
@@ -128,7 +136,9 @@ assert.equal(game.P.x,beforeMapX);assert.equal(game.P.y,beforeMapY);
 window.__lc.buttons[0].act();assert.equal(window.__lc.s.mapOpen,false);
 globalEvents.get('keydown')({code:'KeyM',ctrlKey:false,metaKey:false,preventDefault:noop});assert.equal(window.__lc.s.mapOpen,true);
 globalEvents.get('keydown')({code:'Escape',ctrlKey:false,metaKey:false,preventDefault:noop});assert.equal(window.__lc.s.mapOpen,false);
-console.log('Minimap tap, full map render, gameplay input guard and keyboard close passed.');
+assert.ok(window.__lc.s.waypoint,'waypoint persists after closing the map');
+window.__lc.start();assert.equal(window.__lc.s.waypoint,null,'waypoints reset each match');
+console.log('Minimap, waypoint placement/clearing, input guard and keyboard close passed.');
 
 
 // Spectating follows living contestants, continues the match, and returns to results.
@@ -186,6 +196,38 @@ for(const rare of [false,true]){
   assert.equal(game.P.ammoReserve,beforeAmmo+awardedAmmo,'chest ammo must reach player reserve');
 }
 console.log('Chest supply and reserve integration passed.');
+
+// A long but isolated match verifies timed shared caches and their reset.
+window.__lc.start();
+for(const e of game.ents.slice(1)){e.think=999;e.goal=null;e.target=null;}
+function cacheStep(){
+ for(const e of game.ents.slice(1)){e.x=game.zone.x;e.y=game.zone.y;}
+ window.__lc.step(1/30);
+}
+while(game.time<34.9)cacheStep();
+assert.equal(game.loot.filter(l=>l.resupply).length,0,'cache must not arrive early');
+while(game.time<36)cacheStep();
+const cache=game.loot.find(l=>l.resupply);
+assert.ok(cache,'first timed cache should arrive');
+assert.ok(Math.hypot(cache.x-game.zone.to.x,cache.y-game.zone.to.y)<game.zone.to.r,'cache must be inside next circle');
+window.__lc.openChest(cache);
+for(let i=0;i<30;i++)cacheStep();
+assert.equal(cache.opened,false,'remote chest interaction must be rejected');
+game.P.x=cache.x;game.P.y=cache.y;
+const cacheAmmo=game.P.ammoReserve;
+window.__lc.openChest(cache);
+for(let i=0;i<27;i++)cacheStep();
+assert.ok(cache.opened,'cache can be opened using the same chest interaction');
+const cacheRewards=game.loot.filter(l=>l.fromChest&&l.type==='ammo_box');
+for(const item of cacheRewards)if(Math.hypot(item.x-cache.x,item.y-cache.y)<=64)window.__lc.inventory.takeItem(game.P,item,true);
+assert.ok(game.P.ammoReserve-cacheAmmo>=64,'shared cache supplies must be collectible');
+game.P.x=game.zone.x;game.P.y=game.zone.y;
+while(game.time<108)cacheStep();
+assert.equal(game.loot.filter(l=>l.resupply).length,1,'second cache should arrive once');
+assert.equal(window.__lc.s.nextResupply,null,'two scheduled caches per match');
+window.__lc.start();
+assert.equal(window.__lc.s.nextResupply,35);assert.ok(!game.loot.some(l=>l.resupply));
+console.log('Timed resupply cache placement, interaction and match reset passed.');
 
 window.__lc.start();
 game.P.hp=40;

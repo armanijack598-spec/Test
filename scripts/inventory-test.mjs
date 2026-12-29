@@ -21,6 +21,16 @@ assert.ok(useSlot(p,1));assert.equal(p.hp,35,'medkit has delayed completion');as
 const item=p.slots[2];assert.ok(dropSlot(p,2,loot));assert.equal(p.slots[2],null);assert.equal(loot.at(-1).count,item.count);
 assert.equal(inventory.takeItem(p,loot.at(-1)),false,'a dropped item cannot be immediately auto-picked by its owner');
 assert.ok(inventory.takeItem(p,loot.at(-1),true),'manual pickup can reclaim a dropped item');
+const returning={x:0,y:0,...makeLoadout({k:'pistol',ammo:4},true)};
+const returnLoot=[],returnInventory=createInventorySystem({loot:returnLoot,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)});
+assert.ok(dropSlot(returning,1,returnLoot));
+const dropped=returnLoot.at(-1);
+returning.pickupClock=dropped.ignoreUntil+.1;
+assert.equal(returnInventory.autoTake(returning),false,'waiting without leaving must not undo a drop');
+returning.x=80;returnInventory.autoTake(returning);
+returning.x=0;assert.ok(returnInventory.autoTake(returning),'returning after leaving should allow automatic pickup');
+assert.ok(!returnLoot.includes(dropped));
+
 const ctx={P:p,GUNS,ents:[p],time:0,state:'play',shots:[],fx:[],loot:[],feed:[],zone:{x:0,y:0,r:99999},updateZone:noop,autoTake:noop,nearbyChest:noop,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd:(a,b)=>(a+b)/2,updatePlayer:noop,updateBot:noop,hitsWall:()=>false,end:noop};
 Object.assign(ctx,createCombatSystem(ctx));
 const sim=createSimulationSystem(ctx);

@@ -87,3 +87,15 @@ Columns give seed, elapsed seconds, first elimination time, deaths, credited kil
 11 15.6 6.9 3 3 0 29
 12 24.7 13.0 10 10 0 25
 ```
+
+## Resupply and furnished-map pass (December 29, 2026)
+
+Eight deterministic full-match AI-only seeds, 30 Hz; all three configurations completed 8/8 matches. These samples are small, and changes alter the random sequence, so results are directional rather than statistically conclusive.
+
+| Configuration | Mean duration | Caches claimed |
+|---|---:|---:|
+| Prior map, without timed caches | 206.3 s | N/A |
+| Furnishings and initial caches | 199.7 s | 8/16 |
+| Caches placed near active contestants, expanded AI interest, inventory re-pickup fix | 230.9 s | 11/16 |
+
+The second configuration had a 50% cache claim rate. Placement now prefers valid spots 170–650 world units from at least one living contestant within the upcoming safe circle; bots consider resupply caches from a greater distance when low on health, shield, or reserve. Rewards remain unchanged. The updated sample improved usage but lengthened average matches, so check a larger 100-match sample and human playtests before further tuning. Evaluation now records remaining contestants, inventory upgrades, average shield at 30/60/90 seconds, and cache spawn/claim totals.

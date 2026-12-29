@@ -6,7 +6,9 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 - Nine handcrafted POIs: Copper Grove, Rainwater Works, Slate Yards, Glasshouse Gardens, Willow Crossing, Sunspill Station, Sunset Basin, Driftstone Quarry, and Northstar Relay. Each has distinct floor styles, landmarks, layouts, and chest budgets. A connected road network, 41 accessible rooms and open countryside link the locations.
 - Choose any of the nine landing locations or random deployment. Tap the minimap or press M for a full, labeled island map with storm circles; Escape closes it. Loot locations vary each round, with 78 standard chests (62 at POIs, 16 elsewhere), one rotating rare chest, and 80 floor weapons.
-- Bots can open nearby unopened chests using a timed interaction.
+- Bots can open nearby unopened chests using a timed interaction. Large rooms now contain solid themed furniture, with the central paths and all four entrances preserved.
+- Shared resupply caches arrive at 35 and 105 seconds if the match is still active and a valid safe spot is available. Their cyan map markers disappear after opening. Both players and bots can open them to collect medical, shield and reserve ammo supplies.
+- Tap anywhere inside the full map to place a waypoint; tap it again to clear it. The HUD points toward the waypoint and displays its distance. It clears on arrival or on starting a new match.
 - Match results show placement, duration and eliminations; eliminated players can watch remaining contestants and cycle between them.
 - Toggle brief interface, chest, and zone sound cues in the lobby.
 

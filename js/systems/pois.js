@@ -47,6 +47,17 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
         {x,y:y+t,w:t,h:c-t},{x,y:y+h-c,w:t,h:c-t},{x:x+w-t,y:y+t,w:t,h:c-t},{x:x+w-t,y:y+h-c,w:t,h:c-t}]){
         if(v.w>0&&v.h>0)addWall({...v,style,poi:d.id});
       }
+      // Small, solid furnishings make large rooms distinct without narrowing
+      // the four central door lanes. Compact rooms stay open.
+      if(w>=240&&h>=190){
+        const kinds={cabin:'table',adobe:'sofa',utility:'console',warehouse:'shelf',glasshouse:'growbed',market:'counter',station:'bench',lab:'console'};
+        const kind=kinds[style]||'table',fw=Math.min(54,(w-door)/2-34),fh=24;
+        if(fw>=28){
+          for(const [px,py] of [[x+26,y+26],[x+w-26-fw,y+h-26-fh]]){
+            addWall({x:px,y:py,w:fw,h:fh,kind,interior:true,poi:d.id,style});
+          }
+        }
+      }
       lootAnchors.push({x:cx+dx,y:cy+dy,poi:d.id,inside:true});
     }
     function solid(dx,dy,w,h,kind,col){

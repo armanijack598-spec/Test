@@ -89,7 +89,15 @@ export function canStore(e,l){
   return !!info&&(e.slots.includes(null)||e.slots.some(s=>s?.type===l.type&&s.count<info.stack));
 }
 export function createInventorySystem(ctx){
-  const eligible=(e,l,manual=false)=>manual||l.ignore!==e;
+  // A dropped item must not jump back into the same inventory while the
+  // owner is standing over it, but may be collected on a later return.
+  const eligible=(e,l,manual=false)=>{
+    if(manual||l.ignore!==e)return true;
+    if((e.pickupClock||0)>=(l.ignoreUntil||0)&&ctx.dist(e,l)>64){
+      delete l.ignore;delete l.ignoreUntil;return true;
+    }
+    return false;
+  };
   const collectible=l=>l.type==='gun'||l.type==='ammo_box'||!!SUPPLY_INFO[l.type];
   function nearItem(e){
     let best=null,bd=64;

@@ -19,6 +19,17 @@ for(const d of DISTRICTS){
  assert.ok(layout.spawnAnchors.find(a=>a.poi===d.id&&!raw.hitsWall(a.x,a.y,30)));
 }
 for(const a of layout.lootAnchors)assert.ok(!raw.hitsWall(a.x,a.y,25),JSON.stringify(a));
+const furniture=raw.walls.filter(w=>w.interior);
+assert.ok(furniture.length>=40,'large rooms should have solid furniture');
+for(const f of furniture)assert.ok(raw.hitsWall(f.x+f.w/2,f.y+f.h/2,16),'furniture should collide');
+for(const b of buildings){
+ for(const [x,y] of [[b.x+b.w/2,b.y],[b.x+b.w/2,b.y+b.h],[b.x,b.y+b.h/2],[b.x+b.w,b.y+b.h/2]]){
+  assert.ok(!raw.hitsWall(x,y,16),'doorway blocked by furnishings');
+ }
+ assert.ok(!raw.hitsWall(b.x+b.w/2,b.y+b.h/2,30),'room center should be free');
+}
+console.log('Interior furniture passed: '+furniture.length+' solid props and all room entrances clear.');
+
 // Environmental art must remain stable between frames and clear of navigable
 // building interiors, roads, interactive cover and loot anchors.
 const decorationContext={buildings,walls:raw.walls,bushes};

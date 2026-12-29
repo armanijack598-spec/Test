@@ -25,19 +25,19 @@ export function createInputSystem(ctx) {
     if (ev.code === 'KeyE') { const l = ctx.nearGun(ctx.P); if (l) ctx.takeGun(ctx.P, l); }
   });
   addEventListener('keyup', ev => { keys[ev.code] = false; });
-  addEventListener('blur', () => { for (const k in keys) delete keys[k]; mouse.down = false; });
+  addEventListener('blur', () => { for (const k in keys) delete keys[k]; for(const k in sticks)delete sticks[k]; mouse.down = false; lock=null; });
   ctx.cv.addEventListener('pointerdown', ev => {
     ev.preventDefault(); if (ctx.state !== 'play'||ctx.inventoryOpen?.()) return;
     const p = pos(ev);
     const b = ctx.getButtons().find(b => p.x > b.x - 8 && p.x < b.x + b.w + 8 && p.y > b.y - 6 && p.y < b.y + b.h + 6);
-    if(ctx.mapOpen?.()&&b?.id!=='mapClose')return;
+    if(ctx.mapOpen?.()&&!['mapClose','mapPin'].includes(b?.id))return;
     if (b) {
       pressed = { id: b.id, t: ctx.time };
       if (b.id === 'fire') {
         try { ctx.cv.setPointerCapture(ev.pointerId); } catch (e) {}
         if (ev.pointerType !== 'mouse') touchUI = true;
         sticks.aim = { id: ev.pointerId, ox: p.x, oy: p.y, x: 0, y: 0, fire: true };
-      } else b.act();
+      } else b.act(p);
       return;
     }
     try { ctx.cv.setPointerCapture(ev.pointerId); } catch (e) {}

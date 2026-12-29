@@ -31,9 +31,10 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      const d=ctx.dist(e,it);if(d>=ld)continue;
+      const distance=ctx.dist(e,it);
+      const d=it.resupply?distance*.75:distance;if(d>=ld||distance>(it.resupply?660:500))continue;
       const count=gunItems(e).length;
-      const want=it.type==='chest'?!it.opened&&(count<2||e.ammoReserve<60||e.slots.includes(null)):
+      const want=it.type==='chest'?!it.opened&&(it.resupply?(e.ammoReserve<90||e.hp<80||e.armor<50):(count<2||e.ammoReserve<60||e.slots.includes(null))):
         it.type==='gun'?count<2&&canStore(e,it):
         it.type==='ammo_box'?e.ammoReserve<120:
         canStore(e,it)&&canUse(e,it.type);
