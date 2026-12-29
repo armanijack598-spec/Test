@@ -8,39 +8,63 @@ export const COSMETICS=Object.freeze([
  {id:'mint',name:'Mint',color:'#65e1be',source:'pass',tier:4},
  {id:'coral',name:'Coral',color:'#ef8090',source:'pass',tier:5},
  {id:'onyx',name:'Onyx',color:'#78848d',source:'pass',tier:6},
+ {id:'lilac',name:'Lilac',color:'#c5a4ea',source:'pass',tier:7},
+ {id:'reef',name:'Reef',color:'#42bfb7',source:'pass',tier:8},
+ {id:'amber',name:'Amber',color:'#e9a84d',source:'pass',tier:9},
+ {id:'navy',name:'Midnight',color:'#4c679e',source:'pass',tier:10},
+ {id:'rose',name:'Rose Quartz',color:'#de8fa8',source:'pass',tier:11},
+ {id:'fern',name:'Fern',color:'#459873',source:'pass',tier:12},
+ {id:'quartz',name:'Quartz',color:'#d7d8c9',source:'pass',tier:13},
+ {id:'emberglow',name:'Emberglow',color:'#e3694e',source:'pass',tier:14},
+ {id:'storm',name:'Stormlight',color:'#8cb8fb',source:'pass',tier:15},
+ {id:'jade',name:'Jade',color:'#5dc397',source:'pass',tier:16},
+ {id:'eclipse',name:'Eclipse',color:'#7962aa',source:'pass',tier:17},
+ {id:'aurora',name:'Aurora',color:'#e6d16e',source:'pass',tier:18},
  {id:'copper',name:'Copper',color:'#c98a50',source:'shop',cost:120},
  {id:'glacier',name:'Glacier',color:'#91d7ec',source:'shop',cost:180},
  {id:'orchid',name:'Orchid',color:'#d78bd2',source:'shop',cost:240},
  {id:'goldleaf',name:'Goldleaf',color:'#e2c354',source:'shop',cost:300},
+ {id:'lagoon',name:'Lagoon',color:'#319fb2',source:'shop',cost:160},
+ {id:'papaya',name:'Papaya',color:'#f2a566',source:'shop',cost:200},
+ {id:'periwinkle',name:'Periwinkle',color:'#8689d7',source:'shop',cost:260},
+ {id:'forest',name:'Deep Forest',color:'#397858',source:'shop',cost:280},
+ {id:'sunset',name:'Sunset',color:'#ee856b',source:'shop',cost:320},
+ {id:'starlight',name:'Starlight',color:'#c9b8f0',source:'shop',cost:380},
 ]);
-export const TIERS=Object.freeze([150,350,650,1000,1450,2000].map((xp,i)=>({level:i+1,xp,cosmetic:COSMETICS.find(c=>c.tier===i+1).id})));
+export const TIERS=Object.freeze([150,350,650,1000,1450,2000,2650,3400,4250,5200,6250,7400,8650,10000,11450,13000,14700,16500].map((xp,i)=>({level:i+1,xp,cosmetic:COSMETICS.find(c=>c.tier===i+1).id})));
 const STORAGE_KEY='last-circle-profile-v1';
 const starters=COSMETICS.filter(c=>c.source==='starter').map(c=>c.id);
-const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null});
+const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null,eliminations:0,seconds:0,streak:0,bestStreak:0,history:[],settings:{autoPickupWeapons:false}});
 const num=v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0;
 export function createProfile(storage){
   let p=newProfile();
   try{
     const saved=JSON.parse(storage?.getItem(STORAGE_KEY)||'null');
     if(saved?.version===1){
-      for(const k of ['xp','tokens','matches','wins','top10'])p[k]=num(saved[k]);
+      for(const k of ['xp','tokens','matches','wins','top10','eliminations','seconds','streak','bestStreak'])p[k]=num(saved[k]);
       p.best=Number.isInteger(saved.best)&&saved.best>=1&&saved.best<=30?saved.best:null;
       p.last=saved.last&&Number.isFinite(saved.last.xp)&&Number.isFinite(saved.last.tokens)?{xp:num(saved.last.xp),tokens:num(saved.last.tokens)}:null;
       p.owned=[...new Set([...starters,...(Array.isArray(saved.owned)?saved.owned.filter(id=>COSMETICS.some(c=>c.id===id)):[])])];
       if(p.owned.includes(saved.equipped))p.equipped=saved.equipped;
+      p.settings.autoPickupWeapons=saved.settings?.autoPickupWeapons===true;
+      p.history=Array.isArray(saved.history)?saved.history.filter(r=>Number.isInteger(r.place)&&r.place>=1&&r.place<=30).slice(0,10).map(r=>({place:r.place,kills:num(r.kills),seconds:num(r.seconds),xp:num(r.xp),tokens:num(r.tokens)})):[];
+
     }
   }catch{}
   function unlockTiers(){for(const t of TIERS)if(p.xp>=t.xp&&!p.owned.includes(t.cosmetic))p.owned.push(t.cosmetic);}
   function save(){try{storage?.setItem(STORAGE_KEY,JSON.stringify(p));}catch{}}
   unlockTiers();
-  function award({place,win,seconds}){
+  function award({place,win,seconds,kills}){
     // Fixed rewards for completed solo matches. No paid track, random rewards or external currency.
     const xp=100+(place<=10?50:0)+(win?50:0),tokens=30+(place<=10?15:0)+(win?15:0);
     p.matches++;if(win)p.wins++;if(place<=10)p.top10++;
     p.best=p.best===null?place:Math.min(p.best,place);p.xp+=xp;p.tokens+=tokens;p.last={xp,tokens};
+    p.eliminations+=num(kills);p.seconds+=num(seconds);p.streak=win?p.streak+1:0;p.bestStreak=Math.max(p.bestStreak,p.streak);
+    p.history.unshift({place,kills:num(kills),seconds:num(seconds),xp,tokens});p.history=p.history.slice(0,10);
     unlockTiers();save();return p.last;
   }
   function equip(id){if(!p.owned.includes(id))return false;p.equipped=id;save();return true;}
   function redeem(id){const c=COSMETICS.find(c=>c.id===id);if(c?.source!=='shop'||p.owned.includes(id)||p.tokens<c.cost)return false;p.tokens-=c.cost;p.owned.push(id);save();return true;}
-  return {get data(){return p;},get equipped(){return COSMETICS.find(c=>c.id===p.equipped)||COSMETICS[0];},award,equip,redeem};
+  function setSetting(key,value){if(key!=='autoPickupWeapons')return false;p.settings[key]=!!value;save();return true;}
+  return {setSetting,get data(){return p;},get equipped(){return COSMETICS.find(c=>c.id===p.equipped)||COSMETICS[0];},award,equip,redeem};
 }

@@ -1,7 +1,7 @@
-import { GUNS } from '../config.js';
+import { GUNS,AMMO_TYPES,AMMO_IDS,ammoTypeOf,ammoDrop } from '../config.js';
 import { weaponSprite } from './sprites.js';
 
-export const SLOT_COUNT=5, AMMO_LIMIT=360, START_AMMO=36;
+export const SLOT_COUNT=5, START_AMMO=36;
 export const SUPPLY_INFO={
   med:{name:'Medkit',sprite:'med',stack:3,desc:'Restores 55 health after a 1.4-second use.'},
   bandage:{name:'Bandage',sprite:'bandage',stack:4,desc:'Restores 20 health, up to 75.'},
@@ -18,7 +18,12 @@ export const gunItems=e=>e.slots.filter(isGun);
 export const supplyCount=(e,type)=>e.slots.reduce((n,s)=>n+(s?.type===type?s.count:0),0);
 export const itemName=item=>isGun(item)?GUNS[item.k].n:SUPPLY_INFO[item?.type]?.name||'Empty';
 export const itemSprite=item=>isGun(item)?weaponSprite(item.k):SUPPLY_INFO[item?.type]?.sprite;
-export const makeLoadout=(weapon,med=false)=>({slots:[weapon,med?{type:'med',count:1}:null,null,null,null],ammoReserve:START_AMMO,cur:0});
+export const makeLoadout=(weapon,med=false)=>({slots:[weapon,med?{type:'med',count:1}:null,null,null,null],ammoReserve:Object.fromEntries(AMMO_IDS.map(id=>[id,id===(GUNS[weapon.k]?.ammoType||'light')?Math.min(START_AMMO,AMMO_TYPES[id].cap):0])),cur:0});
+export const reserveFor=(e,weapon=activeGun(e))=>weapon?e.ammoReserve[GUNS[weapon.k].ammoType]||0:0;
+export const totalReserve=e=>AMMO_IDS.reduce((n,id)=>n+(e.ammoReserve[id]||0),0);
+export function spendAmmo(e,weapon,amount){
+  const id=GUNS[weapon.k].ammoType,n=Math.min(Math.max(0,amount),e.ammoReserve[id]||0);e.ammoReserve[id]-=n;return n;
+}
 export function cancelReload(e){e.rel=0;e.reloadItem=null;e.burstGun=null;e.remaining=0;}
 export function selectSlot(e,index){
   if(!Number.isInteger(index)||index<0||index>=SLOT_COUNT||index===e.cur||!e.slots[index])return false;
@@ -78,12 +83,20 @@ export function dropSlot(e,index,loot,x=e.x,y=e.y){
   e.slots[index]=null;
   return true;
 }
-export function addAmmo(e,amount){
-  const accepted=Math.min(Math.max(0,Math.floor(amount||0)),Math.max(0,AMMO_LIMIT-e.ammoReserve));
-  e.ammoReserve+=accepted;return accepted;
+export function dropAmmo(e,id,loot){
+  const spec=AMMO_TYPES[id],amount=Math.min(e.ammoReserve[id]||0,spec?.max||0);
+  if(!amount)return false;
+  e.ammoReserve[id]-=amount;
+  loot.push({x:e.x,y:e.y,...ammoDrop(id,amount),ignore:e,ignoreUntil:(e.pickupClock||0)+1});
+  return true;
+}
+export function addAmmo(e,amount,id='light'){
+  const spec=AMMO_TYPES[id];if(!spec)return 0;
+  const accepted=Math.min(Math.max(0,Math.floor(amount||0)),Math.max(0,spec.cap-(e.ammoReserve[id]||0)));
+  e.ammoReserve[id]=(e.ammoReserve[id]||0)+accepted;return accepted;
 }
 export function canStore(e,l){
-  if(l.type==='ammo_box')return e.ammoReserve<AMMO_LIMIT;
+  const ammo=ammoTypeOf(l);if(ammo)return (e.ammoReserve[ammo]||0)<AMMO_TYPES[ammo].cap;
   if(l.type==='gun')return e.slots.includes(null);
   const info=SUPPLY_INFO[l.type];
   return !!info&&(e.slots.includes(null)||e.slots.some(s=>s?.type===l.type&&s.count<info.stack));
@@ -98,22 +111,36 @@ export function createInventorySystem(ctx){
     }
     return false;
   };
-  const collectible=l=>l.type==='gun'||l.type==='ammo_box'||!!SUPPLY_INFO[l.type];
+  const collectible=l=>l.type==='gun'||!!ammoTypeOf(l)||!!SUPPLY_INFO[l.type];
   function nearItem(e){
     let best=null,bd=64;
-    for(const l of ctx.loot){if(!collectible(l)||(l.type==='ammo_box'&&e.ammoReserve>=AMMO_LIMIT))continue;const d=ctx.dist(e,l);if(d<bd){best=l;bd=d;}}
+    // Manual weapons should remain selectable even when another pickup is closer.
+    for(const l of ctx.loot){if(!collectible(l)||(ammoTypeOf(l)&&!canStore(e,l)))continue;const d=ctx.dist(e,l);
+      if(d>=64)continue;
+      if(l.type==='gun'&&best?.type!=='gun'){best=l;bd=d;continue;}
+      if(best?.type==='gun'&&l.type!=='gun')continue;
+      if(d<bd){best=l;bd=d;}
+    }
     return best;
   }
   function takeItem(e,l,manual=false){
     if(!l||!collectible(l)||!eligible(e,l,manual)||!ctx.loot.includes(l)||ctx.dist(e,l)>64)return false;
     const remove=()=>ctx.loot.splice(ctx.loot.indexOf(l),1);
-    if(l.type==='ammo_box'){
-      const amount=l.amount??36,n=addAmmo(e,amount);if(!n)return false;
+    const ammo=ammoTypeOf(l);
+    if(ammo){
+      const amount=l.amount??AMMO_TYPES[ammo].min,n=addAmmo(e,amount,ammo);if(!n)return false;
       if(n===amount)remove();else l.amount=amount-n;return true;
     }
     if(l.type==='gun'){
       let idx=e.slots.indexOf(null);
-      if(!manual&&e.bot&&gunItems(e).length>=2)return false;
+      if(!manual&&e.bot&&(gunItems(e).length>=2||idx===-1)){
+        // A claimed exotic is worth replacing one ordinary item instead of
+        // leaving the hard-earned reward on the ground.
+        if(!GUNS[l.gun.k].exotic)return false;
+        idx=e.slots.findIndex(s=>s?.k&&!GUNS[s.k].exotic);
+        if(idx<0)return false;
+        dropSlot(e,idx,ctx.loot,l.x,l.y);
+      }
       if(idx===-1){if(!manual)return false;idx=e.cur;dropSlot(e,idx,ctx.loot,l.x,l.y);}
       const hadActive=!!activeItem(e);e.slots[idx]=l.gun;remove();
       if(!hadActive||e.bot||manual)selectSlot(e,idx);
@@ -130,7 +157,7 @@ export function createInventorySystem(ctx){
     if(left)l.count=left;else remove();return true;
   }
   function autoTake(e){
-    for(const l of ctx.loot){if(!collectible(l)||!eligible(e,l)||ctx.dist(e,l)>40)continue;if(takeItem(e,l))return true;}
+    for(const l of ctx.loot){if(!collectible(l)||!eligible(e,l)||ctx.dist(e,l)>40||(l.type==='gun'&&!e.bot&&!ctx.autoPickupWeapons?.()))continue;if(takeItem(e,l))return true;}
     return false;
   }
   return {nearItem,takeItem,autoTake};

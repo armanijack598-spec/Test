@@ -1,4 +1,4 @@
-import {activeGun,finishHeal} from "./inventory.js";
+import {activeGun,finishHeal,spendAmmo} from "./inventory.js";
 export function createSimulationSystem(ctx) {
   function update(dt) {
     ctx.time += dt;
@@ -8,7 +8,7 @@ export function createSimulationSystem(ctx) {
       if (e.hp <= 0 || !['play','spectate'].includes(ctx.state)) continue;
       e.cd -= dt; e.seen = Math.max(0, e.seen - dt); e.hurtT = Math.max(0, (e.hurtT || 0) - dt);
       e.pickupClock=(e.pickupClock||0)+dt;
-      if(e.rel>0&&(e.rel-=dt)<=0){e.rel=0;const w=e.reloadItem;e.reloadItem=null;if(w&&w===activeGun(e)){const n=Math.min(e.ammoReserve,ctx.GUNS[w.k].mag-w.ammo);w.ammo+=n;e.ammoReserve-=n;}}
+      if(e.rel>0&&(e.rel-=dt)<=0){e.rel=0;const w=e.reloadItem;e.reloadItem=null;if(w&&w===activeGun(e)){w.ammo+=spendAmmo(e,w,ctx.GUNS[w.k].mag-w.ammo);}}
       if(e.heal>0&&(e.heal-=dt)<=0&&finishHeal(e))ctx.fx.push({x:e.x,y:e.y,vx:0,vy:-60,t:.5,col:"#8ee36b"});
       for(const timer of ['boost','chill']) if(e[timer]>0)e[timer]=Math.max(0,e[timer]-dt);
       if(e.burstGun){
@@ -26,7 +26,7 @@ export function createSimulationSystem(ctx) {
       for (let k = 0; k < 3 && !dead; k++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (ctx.hitsWall(b.x, b.y, 2)) { dead = true; ctx.fx.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: .15, col: '#fff' }); break; }
-        for (const e of ctx.ents) if (e !== b.own && e.hp > 0 && Math.hypot(e.x - b.x, e.y - b.y) < e.r) {
+        for (const e of ctx.ents) if (e !== b.own && e.hp > 0 && !(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false) && Math.hypot(e.x - b.x, e.y - b.y) < e.r) {
           if(b.slow)e.chill=b.slow;
           if (!b.boom) ctx.hurt(e, b.dmg, b.own, b.crit);
           dead = true; ctx.fx.push({ x: b.x, y: b.y, vx: ctx.rnd(-60, 60), vy: ctx.rnd(-60, 60), t: .25, col: '#fff' }); break;

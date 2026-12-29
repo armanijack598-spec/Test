@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {BASE_GUNS,EXOTICS,GUNS,SUPPLIES} from '../js/config.js';
+import {BASE_GUNS,EXOTICS,GUNS,SUPPLIES,ammoTypeOf} from '../js/config.js';
 import {createCombatSystem} from '../js/systems/combat.js';
 import {createSimulationSystem} from '../js/systems/simulation.js';
 import {makeLoadout,useSlot,finishHeal,addAmmo} from '../js/systems/inventory.js';
@@ -23,7 +23,7 @@ function trial(k,distance,seed){
 }
 for(const type of Object.keys(SUPPLIES)){
   const e={hp:50,armor:20,...makeLoadout({k:'pistol',ammo:1})};
-  if(type==='ammo_box'){assert(addAmmo(e,24));assert.equal(e.ammoReserve,60);continue;}
+  const id=ammoTypeOf({type});if(id){assert(addAmmo(e,4,id));assert.equal(e.ammoReserve[id],id==='light'?40:4);continue;}
   e.slots[1]={type,count:1};assert(useSlot(e,1));
   assert(e.hp>50||e.armor>20||e.boost>0);
 }

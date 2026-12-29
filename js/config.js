@@ -24,6 +24,22 @@ export const GUNS={
  dragon_breath:{n:"Dragon's Breath",dmg:10,rate:.72,spd:770,spread:.25,pel:9,mag:6,rel:2.3,life:.39,critChance:.06,col:'#ff6440',exotic:true},
  arc_exotic:{n:'Exotic Arc Caster',dmg:70,rate:.55,spd:820,spread:.06,pel:1,mag:9,rel:1.9,life:.8,critChance:.12,col:'#ff8cf4',boom:118,exotic:true}};
 export const RARITIES=[{id:'common',label:'Common',color:'#aeb4b8',mult:1},{id:'uncommon',label:'Uncommon',color:'#55c878',mult:1.08},{id:'rare',label:'Rare',color:'#4e9cff',mult:1.16},{id:'epic',label:'Epic',color:'#b46bfa',mult:1.25},{id:'legendary',label:'Legendary',color:'#f5bd45',mult:1.35}];
+// Fictional inventory families: each has its own ground pickup and storage cap.
+export const AMMO_TYPES=Object.freeze({
+ light:{label:'Light',mark:'L',color:'#e3c975',cap:180,min:24,max:40},
+ medium:{label:'Medium',mark:'M',color:'#8ed39e',cap:180,min:24,max:40},
+ shell:{label:'Shell',mark:'S',color:'#ef946d',cap:48,min:8,max:14},
+ precision:{label:'Precision',mark:'P',color:'#b6caff',cap:36,min:5,max:10},
+ energy:{label:'Energy',mark:'E',color:'#b793ee',cap:160,min:20,max:36},
+ heavy:{label:'Heavy',mark:'H',color:'#ecad61',cap:18,min:3,max:6},
+ bolt:{label:'Bolt',mark:'B',color:'#b6d889',cap:28,min:6,max:12}
+});
+export const AMMO_IDS=Object.keys(AMMO_TYPES);
+const families={pistol:'light',smg:'light',revolver:'light',heavy_pistol:'light',rifle:'medium',burst:'medium',lmg:'medium',minigun:'medium',shotgun:'shell',auto:'shell',double_barrel:'shell',dragon_breath:'shell',sniper:'precision',dmr:'precision',thunderstrike:'precision',pulse:'energy',arc:'energy',arc_exotic:'energy',frostbite:'energy',void_reaper:'energy',solar_cannon:'energy',rocket:'heavy',crossbow:'bolt'};
+for(const [id,g] of Object.entries(GUNS)){g.ammoType=families[id];if(id==='sniper'||id==='thunderstrike')g.scope=.72;}
+export const ammoPickupType=id=>'ammo_'+id;
+export const ammoTypeOf=item=>item?.type==='ammo_box'?'light':AMMO_IDS.find(id=>item?.type===ammoPickupType(id))||null;
+export const ammoDrop=(id,amount)=>({type:ammoPickupType(id),amount});
 // Exotic weapons are standalone items and must not receive standard rarity variants.
 export const BASE_GUNS=Object.keys(GUNS).filter(k=>!GUNS[k].exotic);
 for(const k of BASE_GUNS){const base=GUNS[k];for(const r of RARITIES){const id=k+'_'+r.id;GUNS[id]={...base,n:base.n+' · '+r.label,col:r.color,dmg:Math.round(base.dmg*r.mult),rarity:r.id,model:k}}}
@@ -31,7 +47,16 @@ export const EXOTICS=Object.keys(GUNS).filter(k=>GUNS[k].exotic);
 for(const k of EXOTICS) GUNS[k].rarity='exotic';
 export const SUPPLIES={
  bandage:'Bandage',shield_small:'Small Shield',shield_large:'Large Shield',
- adrenaline:'Adrenaline',repair:'Repair Kit',ammo_box:'Ammo Box'
+ adrenaline:'Adrenaline',repair:'Repair Kit',...Object.fromEntries(AMMO_IDS.map(id=>[ammoPickupType(id),AMMO_TYPES[id].label+' ammo']))
 };
-export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,arc:6,burst:8,dmr:6,double_barrel:6,heavy_pistol:8,minigun:2,crossbow:4};
+export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,pulse:3,arc:6,burst:8,dmr:6,double_barrel:6,heavy_pistol:8,minigun:2,crossbow:4};
 
+
+export const VAULT_CHALLENGES=[
+ {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',chests:2,time:45},
+ {poi:'works',weapon:'frostbite',name:'Rainwater Works',chests:1,shield:50},
+ {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',chests:1,dwell:20},
+ {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',chests:2,dwell:10},
+ {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',chests:1,time:65,shield:25},
+ {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',chests:2,dwell:16}
+];

@@ -1,6 +1,6 @@
 import {createProfile} from './systems/profile.js';
 import {createLobbyUI} from './systems/lobby.js';
-import { EXOTICS, W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS } from "./config.js";
+import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
 import { createWorld } from "./systems/world.js";
 import { createCanvasTools } from "./systems/canvas.js";
@@ -13,7 +13,7 @@ import { DISTRICTS, createMatchSystem } from "./systems/match.js";
 import { createZoneSystem, ZONE_RADII } from "./systems/zone.js";
 import { createSimulationSystem } from "./systems/simulation.js";
 import { createPlayerSystem } from "./systems/player.js";
-import { createInventorySystem, makeLoadout, selectSlot, useSlot, rearrange, dropSlot } from "./systems/inventory.js";
+import { createInventorySystem, makeLoadout, selectSlot, useSlot, rearrange, dropSlot, dropAmmo } from "./systems/inventory.js";
 import { createInventoryUI } from "./systems/inventory-ui.js";
 import { bootGame } from "./systems/lifecycle.js";
 import { createSpawnMenu } from "./systems/dev-menu.js";
@@ -29,12 +29,13 @@ addEventListener('resize',resize);resize();
 const world=createWorld(W);
 let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false, waypoint=null;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
+function visibleToPlayer(e){return !P||P.bot||Math.abs(e.x-P.x)*zoom<=W_/2&&Math.abs(e.y-P.y)*zoom<=H_/2;}
 const runtimeContext = {
   W, GUNS, rnd, clamp, dist,
   get ents(){return ents}, get P(){return P}, get zone(){return zone},
   get loot(){return loot}, get bushes(){return bushes}, get shots(){return shots},
   get fx(){return fx}, get feed(){return feed}, get time(){return time},
-  hitsWall, move, end: (...args)=>end(...args)
+  hitsWall, move, visibleToPlayer, canOpenVault, end: (...args)=>end(...args)
 };
 const combat = createCombatSystem(runtimeContext);
 const {HEAL,reload,fire,startHeal,swap,hurt,explode}=combat;
@@ -44,7 +45,7 @@ const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
   get P(){return P}, get viewer(){return state==="spectate"?spectator:P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
-  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, get nextResupply(){return nextResupply},
+  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, vaultStatus, get nextResupply(){return nextResupply},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
   get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, get waypoint(){return waypoint}, setWaypoint, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
@@ -60,25 +61,32 @@ let chests=[],activeChest=null,openingChest=null,resupplyIndex=0,nextResupply=RE
 function addChests(spots){openingChest=null;activeChest=null;resupplyIndex=0;nextResupply=RESUPPLY_TIMES[0];chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
 
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
-function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96)return;openingChest={chest:c,t:0};}
-function finishChestOpen(c){
-  if(!c||c.opened)return;
+function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96||!canOpenVault(P,c))return;openingChest={chest:c,t:0};}
+function finishChestOpen(c,e){
+  if(!c||c.opened||!canOpenVault(e,c))return;
   c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);
   const drops=[];
-  if(c.resupply){
-    drops.push({type:'med',count:1},{type:'shield_large',count:1},{type:'ammo_box',amount:Math.round(rnd(64,88))});
+  if(c.poi&&!c.vault){e.poiChests??={};e.poiChests[c.poi]=(e.poiChests[c.poi]||0)+1;}
+  if(c.vault){
+    drops.push({type:'gun',gun:gun(c.challenge.weapon),rarity:'exotic'});
+    feed.unshift({s:GUNS[c.challenge.weapon].n+' unlocked at '+c.challenge.name,t:5});feed.length=Math.min(feed.length,4);
+  }else if(c.resupply){
+    drops.push({type:'med',count:1},{type:'shield_large',count:1});
+    // Reserve packs for three different families; no universal reserve.
+    const i=Math.floor(rnd(0,AMMO_IDS.length));
+    for(let n=0;n<3;n++){const id=AMMO_IDS[(i+n)%AMMO_IDS.length];drops.push(ammoDrop(id,AMMO_TYPES[id].max));}
   }else if(c.rare){
-    drops.push({type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic'});
-    drops.push({type:'gun',gun:gun('pulse_legendary'),rarity:'legendary'});
+    drops.push({type:'gun',gun:gun(pickGun()+'_legendary'),rarity:'legendary'});
+    drops.push({type:'gun',gun:gun(pickGun()+'_epic'),rarity:'epic'});
   }else{
     const r=rarityPick();drops.push({type:'gun',gun:gun(rarityGun(pickGun(),r)),rarity:r.id});
     if(Math.random()<.42){const r2=rarityPick();drops.push({type:'gun',gun:gun(rarityGun(pickGun(),r2)),rarity:r2.id});}
   }
   // Each chest contains a supply and ammunition; extra supplies appear frequently.
   if(!c.resupply){
-    drops.push({type:rollSupply(),count:1});
-    if(c.rare||Math.random()<.58)drops.push({type:rollSupply(),count:1});
-    drops.push({type:'ammo_box',amount:Math.round(rnd(c.rare?60:30,c.rare?96:56))});
+    if(!c.vault){drops.push({type:rollSupply(),count:1});if(c.rare||Math.random()<.58)drops.push({type:rollSupply(),count:1});}
+    const families=[...new Set(drops.filter(d=>d.type==='gun').map(d=>GUNS[d.gun.k].ammoType))];
+    for(const id of families){const a=AMMO_TYPES[id];drops.push(ammoDrop(id,Math.round(rnd(a.min,a.max)*(c.rare||c.vault?1.5:1))));}
   }
   drops.forEach((drop,j)=>{
     const angle=j*TAU/drops.length;
@@ -89,15 +97,60 @@ function finishChestOpen(c){
 }
 function updateBotChest(e,dt){
   const c=e.goal?.chest;
-  if(!c||c.opened||e.urgent||e.target?.hp>0||dist(e,c)>64||openingChest?.chest===c){
+  if(!c||c.opened||!canOpenVault(e,c)||e.urgent||e.target?.hp>0||dist(e,c)>64||openingChest?.chest===c){
     e.chestProgress=null;return;
   }
   if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0};
   e.chestProgress.t+=dt;
-  if(e.chestProgress.t>=.72){e.chestProgress=null;finishChestOpen(c);}
+  if(e.chestProgress.t>=.72){e.chestProgress=null;finishChestOpen(c,e);}
 }
-function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(P.hp<=0||state!=='play'||dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);playCue('chest');}}
+function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(P.hp<=0||state!=='play'||dist(P,c)>122||!canOpenVault(P,c)){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c,P);playCue('chest');}}
 
+// Six original POI-specific vaults. Conditions belong to each contestant and
+// reset every match; each terminal can be claimed only once.
+function addVaults(){
+  for(const challenge of VAULT_CHALLENGES){
+    const site=mapLayout.sites.find(d=>d.id===challenge.poi);
+    let p={x:site.cx,y:site.cy};
+    if(hitsWall(p.x,p.y,28)||loot.some(l=>dist(p,l)<70)){
+      p=null;
+      for(let r=65;r<=190&&!p;r+=25)for(let j=0;j<12;j++){
+        const a=j*TAU/12,q={x:site.cx+Math.cos(a)*r,y:site.cy+Math.sin(a)*r};
+        if(!hitsWall(q.x,q.y,28)&&!loot.some(l=>dist(q,l)<65)){p=q;break;}
+      }
+    }
+    if(!p)throw new Error('No clear POI vault position');
+    const c={...p,type:'vault',vault:true,challenge,poi:challenge.poi,opened:false,rare:false};
+    loot.push(c);chests.push(c);
+  }
+}
+function trackVaultProgress(dt){
+  if(state!=='play'&&state!=='spectate')return;
+  for(const e of ents){
+    if(e.hp<=0)continue;
+    for(const d of mapLayout.sites){
+      const dx=e.x-d.cx,dy=e.y-d.cy;
+      if(dx*dx+dy*dy>d.radius*d.radius)continue;
+      e.poiTime??={};e.poiTime[d.id]=(e.poiTime[d.id]||0)+dt;break;
+    }
+  }
+}
+function vaultStatus(e,c){
+  if(!c?.vault)return [];
+  const r=c.challenge,n=e?.poiChests?.[r.poi]||0,t=e?.poiTime?.[r.poi]||0;
+  const checks=[{label:'Local chests '+Math.min(n,r.chests)+'/'+r.chests,done:n>=r.chests}];
+  if(r.dwell)checks.push({label:'POI time '+Math.min(r.dwell,Math.floor(t))+'/'+r.dwell+'s',done:t>=r.dwell});
+  if(r.time)checks.push({label:'Match time '+Math.min(r.time,Math.floor(time))+'/'+r.time+'s',done:time>=r.time});
+  if(r.shield)checks.push({label:'Shield '+Math.min(r.shield,Math.floor(e?.armor||0))+'/'+r.shield,done:e?.armor>=r.shield});
+  return checks;
+}
+function canOpenVault(e,c){
+  if(!c?.vault)return true;
+  const r=c.challenge;
+  return (e?.poiChests?.[r.poi]||0)>=r.chests
+    &&(!r.dwell||(e?.poiTime?.[r.poi]||0)>=r.dwell)
+    &&(!r.time||time>=r.time)&&(!r.shield||e?.armor>=r.shield);
+}
 // Scheduled shared resources appear inside the upcoming safe circle.
 function updateResupply(){
   if(nextResupply==null||time<nextResupply)return;
@@ -153,7 +206,7 @@ ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
 function toggleMap(force){mapOpen=typeof force==='boolean'?force:!mapOpen;for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;input.lock=null;}
 function setWaypoint(p){waypoint=p?{x:clamp(p.x,0,W),y:clamp(p.y,0,W)}:null;}
-function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color);playCue('deploy');}
+function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color);addVaults();playCue('deploy');}
 function showLobbyPanel(){
   card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
 }
@@ -222,18 +275,18 @@ const inputContext={
 const renderer=createRenderer(renderContext);
 const draw=renderer.draw;
 const input=createInputSystem(inputContext);
-const inventory=createInventorySystem({get loot(){return loot},dist});
+const inventory=createInventorySystem({get loot(){return loot},dist,autoPickupWeapons:()=>profile.data.settings.autoPickupWeapons});
 const inventoryUI=createInventoryUI({
   get P(){return P},get state(){return state},
   select:(i)=>selectSlot(P,i),swap:(from,to)=>rearrange(P,from,to),
-  use:(i)=>useSlot(P,i),drop:(i)=>dropSlot(P,i,loot),
+  use:(i)=>useSlot(P,i),drop:(i)=>dropSlot(P,i,loot),dropAmmo:id=>dropAmmo(P,id,loot),
   clearInput(){for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;}
 });
 const spawnMenu=createSpawnMenu({
   wrap:document.getElementById("wrap"), get state(){return state}, get P(){return P},
   GUNS, RARITIES, BASE_GUNS, gun,
   spawnGun(id){const p=spawnPoint();loot.push({...p,type:"gun",gun:gun(id),rarity:GUNS[id]?.rarity||"common",fromDevMenu:true});},
-  spawnLoot(type){const p=spawnPoint();loot.push({...p,type,...(type==="ammo_box"?{amount:36}:{count:1}),fromDevMenu:true});},
+  spawnLoot(type){const p=spawnPoint(),id=ammoTypeOf({type});loot.push({...p,type,...(id?{amount:AMMO_TYPES[id].max}:{count:1}),fromDevMenu:true});},
   spawnChest(rare){const p=spawnPoint();const c={...p,type:"chest",rare,opened:false,fromDevMenu:true};chests.push(c);loot.push(c);},
   spawnBot(){const p=spawnPoint();const names=["Test Bot","Spawn Bot","Practice Bot"];ents.push({...p,r:16,hp:100,armor:0,...makeLoadout(gun("pistol")),cd:0,rel:0,heal:0,a:rnd(0,TAU),kills:0,bot:true,name:names[ents.length%names.length],col:"#62b6ff",think:0,strafe:1,goal:null,skill:.55,seen:0,stuck:0,side:1});},
   spawnCrate(){const p=spawnPoint();const s=54;addWall({x:p.x-s/2,y:p.y-s/2,w:s,h:s,crate:1});},
@@ -254,7 +307,7 @@ const matchContext={
   onEnd({win,place,seconds,kills}){
     inventoryUI.close();mapOpen=false;
     showResultPanel();
-    const reward=profile.award({win,place,seconds});
+    const reward=profile.award({win,place,seconds,kills});
     if(ui('match-rewards'))ui('match-rewards').textContent='+'+reward.xp+' XP · +'+reward.tokens+' tokens';
     if(ui('replay'))ui('replay').textContent='Play again';
     playCue('result');
@@ -280,6 +333,7 @@ const simulation=createSimulationSystem({
 });
 function update(dt){
   const wasShrinking=zone.shrinking;
+  trackVaultProgress(dt);
   simulation.update(dt);
   if(waypoint&&dist(P,waypoint)<45)waypoint=null;
   if(state==='play'||state==='spectate')updateResupply();
@@ -295,6 +349,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length}}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length},vaults:{spawned:chests.filter(c=>c.vault).length,opened:chests.filter(c=>c.vault&&c.opened).length}}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

@@ -1,3 +1,4 @@
+import {GUNS,VAULT_CHALLENGES} from '../config.js';
 import { COSMETICS,TIERS } from './profile.js';
 import {DISTRICTS} from './pois.js';
 export function createLobbyUI({profile}){
@@ -26,8 +27,16 @@ export function createLobbyUI({profile}){
     b.addEventListener('click',()=>{if(owned)profile.equip(c.id);else if(mode==='shop')profile.redeem(c.id);render();});
     item.appendChild(b);return item;
   }
-  function landingInfo(){const d=DISTRICTS.find(d=>d.id===$('deployment')?.value),target=$('deployment-desc');if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';}
+  function landingInfo(){
+    const d=DISTRICTS.find(d=>d.id===$('deployment')?.value),target=$('deployment-desc');
+    if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';
+    const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
+    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',[v.chests+' local chests',v.dwell&&v.dwell+'s in POI',v.time&&'match '+v.time+'s',v.shield&&v.shield+' shield'].filter(Boolean).join(' · ')));}}
+  }
   $('deployment')?.addEventListener('change',landingInfo);
+  const pickup=$('auto-weapon-pickup');if(pickup){pickup.checked=profile.data.settings.autoPickupWeapons;pickup.addEventListener('change',()=>profile.setSetting('autoPickupWeapons',pickup.checked));}
+  $('locker-filter')?.addEventListener('change',()=>render());
+  $('shop-filter')?.addEventListener('change',()=>render());
   function render(){
     landingInfo();
     const p=profile.data,tier=TIERS.filter(t=>p.xp>=t.xp).length,next=TIERS[tier];
@@ -36,15 +45,28 @@ export function createLobbyUI({profile}){
     $('lobby-next').textContent=next?(next.xp-p.xp)+' XP to next reward':'Reward track completed';
     const start=tier?TIERS[tier-1].xp:0;const goal=next?.xp??start;
     $('lobby-progress').value=next?Math.min(100,(p.xp-start)/(goal-start)*100):100;
-    $('lobby-locker-grid').replaceChildren(...COSMETICS.map(c=>card(c,'locker')));
-    $('lobby-shop-grid').replaceChildren(...COSMETICS.filter(c=>c.source==='shop').map(c=>card(c,'shop')));
+    const filter=$('locker-filter')?.value||'all',shopFilter=$('shop-filter')?.value||'all';
+    const locker=COSMETICS.filter(c=>filter==='all'||(filter==='owned'?p.owned.includes(c.id):c.source===filter));
+    const shop=COSMETICS.filter(c=>c.source==='shop'&&(shopFilter==='all'||(!p.owned.includes(c.id)&&(shopFilter!=='affordable'||p.tokens>=c.cost))));
+    $('lobby-locker-grid').replaceChildren(...locker.map(c=>card(c,'locker')));
+    $('lobby-shop-grid').replaceChildren(...(shop.length?shop.map(c=>card(c,'shop')):[el('p','No outfits match this filter.')]));
+    $('locker-collection').textContent=p.owned.length+' / '+COSMETICS.length+' collected';
+    $('shop-collection').textContent=p.tokens+' tokens available · '+COSMETICS.filter(c=>c.source==='shop'&&p.owned.includes(c.id)).length+' owned';
+    $('pass-progress-label').textContent=tier+' of '+TIERS.length+' rewards unlocked';
+    $('pass-next').textContent=next?'Next reward: '+COSMETICS.find(c=>c.id===next.cosmetic).name+' · '+(next.xp-p.xp)+' XP remaining':'All rewards unlocked';
+    $('pass-progress').value=Math.min(p.xp,TIERS.at(-1).xp);
+    $('lobby-next-reward').replaceChildren(...(next?[el('strong',COSMETICS.find(c=>c.id===next.cosmetic).name),el('span','Next Battle Pass outfit')]:[el('strong','Track complete')]));
     const tiers=TIERS.map(t=>{
       const c=COSMETICS.find(c=>c.id===t.cosmetic),a=el('article',undefined,'tier-card'),unlocked=p.xp>=t.xp;
       a.append(el('span','Tier '+t.level,'tier-label'),el('strong',c.name),el('span',t.xp+' XP','cosmetic-info'));
-      const swatch=el('div',undefined,'tier-swatch');swatch.style.background=c.color;a.appendChild(swatch);a.appendChild(el('span',unlocked?'Unlocked':'Locked',unlocked?'tier-unlocked':'cosmetic-info'));return a;
+      const swatch=el('div',undefined,'tier-swatch');swatch.style.background=c.color;a.appendChild(swatch);a.appendChild(el('span',unlocked?'Unlocked':(t.xp-p.xp)+' XP remaining',unlocked?'tier-unlocked':'cosmetic-info'));
+      const b=el('button',p.equipped===c.id?'Equipped':unlocked?'Equip':'Locked');b.disabled=!unlocked||p.equipped===c.id;b.addEventListener('click',()=>{profile.equip(c.id);render();});a.appendChild(b);return a;
     });
     $('lobby-tier-grid').replaceChildren(...tiers);
-    for(const [id,value] of Object.entries({'stats-matches':p.matches,'stats-wins':p.wins,'stats-top10':p.top10,'stats-best':p.best?'#'+p.best:'—','stats-xp':p.xp}))$(id).textContent=value;
+    for(const [id,value] of Object.entries({'stats-matches':p.matches,'stats-wins':p.wins,'stats-top10':p.top10,'stats-best':p.best?'#'+p.best:'—','stats-xp':p.xp,'stats-kills':p.eliminations,'stats-win-rate':p.matches?Math.round(p.wins/p.matches*100)+'%':'0%','stats-streak':p.bestStreak,'stats-time':Math.floor(p.seconds/60)+'m'}))$(id).textContent=value;
+    const milestones=[['First deployment',p.matches,1],['Island veteran',p.matches,25],['Top contender',p.top10,10],['Last survivor',p.wins,1],['Champion',p.wins,10],['Collector',p.owned.length,15]];
+    $('career-milestones').replaceChildren(...milestones.map(([name,count,goal])=>{const a=el('article',undefined,'milestone-card'),bar=el('progress');bar.max=goal;bar.value=Math.min(count,goal);a.append(el('strong',name),bar,el('span',Math.min(count,goal)+' / '+goal));return a;}));
+    $('career-history').replaceChildren(...(p.history.length?p.history.map(r=>{const a=el('div',undefined,'history-row');a.append(el('strong','#'+r.place),el('span',r.kills+' KO'),el('span',Math.floor(r.seconds/60)+':'+String(r.seconds%60).padStart(2,'0')),el('span','+'+r.xp+' XP'),el('span','+'+r.tokens+' tokens'));return a;}):[el('p','Complete a match to begin your career history.')]));
     preview();
   }
   function select(name){

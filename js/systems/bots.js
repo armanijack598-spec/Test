@@ -1,4 +1,5 @@
-import { activeGun,gunItems,canStore,canUse,useSlot,selectSlot,supplyCount } from "./inventory.js";
+import {ammoTypeOf} from '../config.js';
+import { activeGun,gunItems,canStore,canUse,useSlot,selectSlot,supplyCount,reserveFor } from "./inventory.js";
 export function createBotSystem(ctx) {
   const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
 
@@ -34,13 +35,13 @@ export function createBotSystem(ctx) {
       const distance=ctx.dist(e,it);
       const d=it.resupply?distance*.75:distance;if(d>=ld||distance>(it.resupply?660:500))continue;
       const count=gunItems(e).length;
-      const want=it.type==='chest'?!it.opened&&(it.resupply?(e.ammoReserve<90||e.hp<80||e.armor<50):(count<2||e.ammoReserve<60||e.slots.includes(null))):
-        it.type==='gun'?count<2&&canStore(e,it):
-        it.type==='ammo_box'?e.ammoReserve<120:
+      const want=it.vault?ctx.canOpenVault?.(e,it):it.type==='chest'?!it.opened&&(it.resupply?(reserveFor(e)<35||e.hp<80||e.armor<50):(count<2||reserveFor(e)<20||e.slots.includes(null))):
+        it.type==='gun'?(count<2&&canStore(e,it)||ctx.GUNS[it.gun.k].exotic&&e.slots.some(s=>s?.k&&!ctx.GUNS[s.k].exotic)):
+        ammoTypeOf(it)?canStore(e,it)&&e.slots.some(s=>s?.k&&ctx.GUNS[s.k].ammoType===ammoTypeOf(it)):
         canStore(e,it)&&canUse(e,it.type);
       if (want && d < ld) { l = it; ld = d; }
     }
-    if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest' ? l : null };
+    if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest'||l.vault ? l : null };
     else if (!e.goal || e.goal.chest?.opened || ctx.dist(e, e.goal) < 30)
       e.goal = { x: ctx.clamp(safe.x + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50), y: ctx.clamp(safe.y + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50) };
   }
@@ -51,8 +52,8 @@ export function createBotSystem(ctx) {
         const i=e.slots.findIndex(s=>s?.type&&s.type!=='med'&&canUse(e,s.type));if(i>=0)useSlot(e,i);
       }
       const w=activeGun(e);
-      if(!w||(!w.ammo&&!e.ammoReserve)){
-        const i=e.slots.findIndex(s=>s?.k&&(s.ammo>0||e.ammoReserve>0));if(i>=0)selectSlot(e,i);
+      if(!w||(!w.ammo&&!reserveFor(e,w))){
+        const i=e.slots.findIndex(s=>s?.k&&(s.ammo>0||reserveFor(e,s)>0));if(i>=0)selectSlot(e,i);
       }
       botThink(e);
     }
@@ -63,14 +64,14 @@ export function createBotSystem(ctx) {
       const d = ctx.dist(e, t), want = Math.atan2(t.y - e.y, t.x - e.x) + Math.sin(ctx.time * 3 + e.kills + e.skill * 20) * (1 - e.skill) * .35;
       const diff = Math.atan2(Math.sin(want - e.a), Math.cos(want - e.a)); e.a += ctx.clamp(diff, -6 * dt, 6 * dt);
       if (e.hp < 35 && supplyCount(e,"med") && d > 220) ctx.startHeal(e);
-      if (spec && Math.abs(diff) < .3 && d < spec.spd * spec.life && Math.random() < e.skill) ctx.fire(e);
+      if (spec && (t!==ctx.P||ctx.visibleToPlayer?.(e)!==false) && Math.abs(diff) < .3 && d < spec.spd * spec.life && Math.random() < e.skill) ctx.fire(e);
       const ideal = { double_barrel: 90, dragon_breath: 110, dmr: 340, shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[spec?.model||w?.k] || 240;
-      ang = want + (d > ideal + 60 ? 0 : d < ideal - 60 ? Math.PI : Math.PI / 2 * e.strafe); sp = 130;
+      ang = t===ctx.P&&ctx.visibleToPlayer?.(e)===false?want:want + (d > ideal + 60 ? 0 : d < ideal - 60 ? Math.PI : Math.PI / 2 * e.strafe); sp = 130;
     } else {
       if (e.hp < 75 && supplyCount(e,"med") && !e.urgent) ctx.startHeal(e);
       if(w&&w.ammo<spec.mag)ctx.reload(e);
       if (e.goal && ctx.dist(e, e.goal) > 10) { ang = Math.atan2(e.goal.y - e.y, e.goal.x - e.x); e.a = ang; }
-      if (t && t.hp > 0) { e.a = Math.atan2(t.y - e.y, t.x - e.x); if (Math.random() < e.skill * .5) ctx.fire(e); }
+      if (t && t.hp > 0) { e.a = Math.atan2(t.y - e.y, t.x - e.x); if ((t!==ctx.P||ctx.visibleToPlayer?.(e)!==false)&&Math.random() < e.skill * .5) ctx.fire(e); }
     }
     if (ang !== null) {
       if (e.stuck > 0) { e.stuck -= dt; ang += e.side * 1.7; }

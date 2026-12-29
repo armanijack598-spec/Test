@@ -1,5 +1,6 @@
+import {AMMO_TYPES,ammoTypeOf} from '../config.js';
 import { WEAPON_WIDTHS, SPRITE_IDS, weaponSprite, spritePath } from './sprites.js';
-import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount} from "./inventory.js";
+import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount,reserveFor} from "./inventory.js";
 // Stable ground decoration is visual only. It never consumes gameplay RNG,
 // adds cover, or occupies the entrances, roads and loot anchors.
 const siteVegetation={
@@ -107,7 +108,14 @@ export function createRenderer(ctx) {
   }
   function chestModel(chest){
     const key=chest.rare?'rareChest':'commonChest';
-    if(chest.resupply){
+    if(chest.vault){
+      const g=ctx.g,x=chest.x,y=chest.y,checks=ctx.vaultStatus?.(ctx.P,chest)||[],ready=checks.every(r=>r.done);
+      circ(x,y,34,ready?'#9fedbd55':'#c292f855');
+      rect(x-26,y-22,52,44,'#263447',7);rect(x-22,y-18,44,36,ready?'#76d6a0':'#8256b1',5);
+      rect(x-11,y-10,22,20,'#24394a',4);text(ready?'OPEN':'LOCK',x,y,9,'#f5eaff','center');
+      text(ctx.GUNS[chest.challenge.weapon].n,x,y-37,12,'#f4e7ff','center');
+      if(ctx.P&&ctx.dist(ctx.P,chest)<135)checks.forEach((r,i)=>text((r.done?'✓ ':'')+r.label,x,y+34+i*15,11,r.done?'#a3f8ba':'#fff1d8','center'));
+    }else if(chest.resupply){
       const g=ctx.g,x=chest.x,y=chest.y;
       circ(x,y,37,'#72dce655');g.strokeStyle='#8cecf1';g.lineWidth=2;g.stroke();
       rect(x-26,y-21,52,42,'#244f61',6);rect(x-23,y-18,46,36,'#74cbd1',4);
@@ -437,7 +445,7 @@ function draw(){
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#1d4a5c';g.fillRect(0,0,W_,H_);
  const viewer=ctx.viewer||P;
  if(viewer.hp>0){cam.x=viewer.x;cam.y=viewer.y}
- const want=scale*(activeGun(viewer)?.k==='sniper'?.72:1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
+ const want=scale*(ctx.GUNS[activeGun(viewer)?.k]?.scope||1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
  const vw=W_/2/zoom+80,vh=H_/2/zoom+80,seen=(x,y,m=0)=>Math.abs(x-cam.x)<vw+m&&Math.abs(y-cam.y)<vh+m;
  g.save();g.translate(W_/2,H_/2);g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
  terrain(g,W);
@@ -463,7 +471,8 @@ function draw(){
   if(!seen(l.x,l.y))continue;
   if(l.type==='gun'){pickup(l,time);continue}
   circ(l.x+2,l.y+5,15,'#142a3255');
-  if(l.type==='chest'){chestModel(l)}
+  if(l.type==='chest'||l.vault){chestModel(l)}
+  else if(ammoTypeOf(l)){const a=AMMO_TYPES[ammoTypeOf(l)];rect(l.x-16,l.y-12,32,24,'#273841',4);rect(l.x-13,l.y-9,26,18,a.color,3);text(a.mark,l.x,l.y,13,'#15252c','center');text(String(l.amount),l.x,l.y+19,10,'#fff','center');}
   else if(l.type==='med'){itemModel('med',l.x,l.y)}
   else if(l.type==='armor'){itemModel('armor',l.x,l.y)}
   else drawSprite(l.type,l.x,l.y,34,34);
@@ -501,6 +510,10 @@ function mapGraphic(mx,my,m,full=false){
   if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(9,Math.min(15,m*.028));if(m<440){const lines=d.name.split(' ');text(lines[0],x,y-size*.55,size,'#fff8df','center');text(lines.slice(1).join(' '),x,y+size*.55,size,'#fff8df','center');}else text(d.name,x,y,size,'#fff8df','center');}
   else circ(mx+d.x*m,my+d.y*m,2.2,'#e4d8a9');
  }
+ for(const c of ctx.loot)if(c.vault&&!c.opened){
+   const x=mx+c.x*k,y=my+c.y*k,r=full?5:3;
+   circ(x,y,r,'#c49af4');g.strokeStyle='#52326e';g.lineWidth=1;g.stroke();
+ }
  for(const c of ctx.loot)if(c.resupply&&!c.opened){
    const x=mx+c.x*k,y=my+c.y*k,r=full?5:3;
    rect(x-r,y-r,r*2,r*2,'#5cd7f0',1);g.strokeStyle='#153e52';g.lineWidth=1;g.stroke();
@@ -519,7 +532,7 @@ function overview(){
  mapGraphic(x,y,m,true);
  const bx=W_-84,by=8;rect(bx,by,74,32,'#344c41',5);text('CLOSE',bx+37,by+16,12,'#fff','center');
  text('Tap map to set or clear a waypoint',W_/2,y+m+15,11,'#f6efdb','center');
- text('Orange: you · Purple: storm · Cyan: supplies',W_/2,y+m+29,10,'#f6efdb','center');
+ text('Cyan: supplies · Violet: exotic vaults',W_/2,y+m+29,10,'#f6efdb','center');
  buttons=[{id:'mapClose',x:bx,y:by,w:74,h:32,act:()=>ctx.toggleMap(false)},
    {id:'mapPin',x,y,w:m,h:m,act:p=>{
      if(!p||p.x<x||p.x>x+m||p.y<y||p.y>y+m)return;
@@ -565,12 +578,13 @@ function hud(){
  const btn=(id,x,y,rad,label,sub,act,ring=0)=>{x=Math.max(rad+4,Math.min(W_-rad-4,x));y=Math.max(rad+4,Math.min(H_-rad-4,y));buttons.push({id,x:x-rad,y:y-rad,w:rad*2,h:rad*2,act});circ(x,y,down(id)?rad*.94:rad,'rgba(16,32,28,.88)');if(ring){g.strokeStyle='#8ee36b';g.lineWidth=4;g.beginPath();g.arc(x,y,rad-2,-TAU/4,-TAU/4+TAU*ring);g.stroke()}text(label,x,y-6,12,'#f3f1e4','center');if(sub)text(sub,x,y+9,9,'#b9c9bd','center')};
  const right=W_-48,base=H_-132,rad=short?25:30,held=activeItem(P);
  const actionRadius=short?34:40;
+ if(isGun(held)){const a=AMMO_TYPES[ctx.GUNS[held.k].ammoType];text(held.ammo+' / '+reserveFor(P,held)+' '+a.label, W_/2,sy-12,12,a.color,'center');}
  if(isGun(held))btn('fire',right,base,actionRadius,'FIRE','',null);
  else if(held)btn('useItem',right,base,actionRadius,P.heal&&held.type==='med'?'USING…':'USE',itemName(held),()=>ctx.useSelected(P),P.heal&&held.type==='med'?1-P.heal/HEAL:0);
  btn('heal',right,base-(short?68:78),rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
  btn('rel',right,base-(short?136:156),rad,'Reload','',()=>reload(P));
  btn('aim',right-(portrait?70:short?82:92),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
- const c=nearbyChest(P),l=nearGun(P);if(c)btn('openChest',right-(portrait?76:short?82:92),base-(short?72:82),rad,ctx.openingChest?.chest===c?'Opening':'OPEN',c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/.72:0);else if(l)btn('take',right-(portrait?76:short?82:92),base-(short?72:82),rad,'Take',l.type==='ammo_box'?'Ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
+ const c=nearbyChest(P),l=nearGun(P),locked=c?.vault&&!ctx.vaultStatus(P,c).every(r=>r.done);if(c&&(!locked||!l))btn('openChest',right-(portrait?76:short?82:92),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Opening':'OPEN',c.vault?'Exotic vault':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/.72:0);else if(l)btn('take',right-(portrait?76:short?82:92),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
   return { draw, get buttons(){return buttons;} };

@@ -1,6 +1,6 @@
 import { spritePath } from './sprites.js';
-import { GUNS } from '../config.js';
-import { SLOT_COUNT, AMMO_LIMIT, SUPPLY_INFO, isGun, itemName, itemSprite, canUse } from './inventory.js';
+import { GUNS,AMMO_IDS,AMMO_TYPES } from '../config.js';
+import { SLOT_COUNT, SUPPLY_INFO, isGun, itemName, itemSprite, canUse } from './inventory.js';
 
 export function createInventoryUI(ctx){
   const get=id=>document.getElementById(id);
@@ -71,7 +71,8 @@ export function createInventoryUI(ctx){
     if(ctx.state!=='play'){close();return;}
     const p=ctx.P;const sig=JSON.stringify([p.slots,p.cur,p.ammoReserve,selected,moving,p.hp>=100,p.hp>=75,p.armor>=50,p.armor>=100,p.armor>0,!!p.heal,!!p.boost]);
     if(!force&&signature===sig)return;signature=sig;
-    reserve.textContent=p.ammoReserve+' / '+AMMO_LIMIT;
+    reserve.replaceChildren();
+    for(const id of AMMO_IDS){const a=AMMO_TYPES[id],n=document.createElement('span');n.className='ammo-family';n.style.color=a.color;n.textContent=a.label+' '+(p.ammoReserve[id]||0)+' / '+a.cap;if(ctx.dropAmmo){const b=document.createElement('button');b.type='button';b.textContent='Drop';b.className='ammo-drop';b.disabled=!p.ammoReserve[id];b.setAttribute('aria-label','Drop '+a.label+' ammo pack');b.addEventListener('click',()=>{ctx.dropAmmo(id);update(true);});n.appendChild(b);}reserve.appendChild(n);}
     for(let i=0;i<SLOT_COUNT;i++){
       const item=p.slots[i],b=cells[i];b.replaceChildren();b.classList.toggle('selected',i===selected);b.classList.toggle('equipped',i===p.cur);b.classList.toggle('moving',i===moving);
       b.draggable=false;b.style.setProperty('--rarity',isGun(item)?GUNS[item.k].col:'#8cbcaf');
@@ -90,7 +91,7 @@ export function createInventoryUI(ctx){
       header.appendChild(name);details.appendChild(header);
       if(isGun(item)){
         const spec=GUNS[item.k],stats=document.createElement('dl');stats.className='inv-stats';
-        for(const [label,value] of [['Damage',spec.dmg+(spec.pel>1?' × '+spec.pel:'')],['Loaded',item.ammo+' / '+spec.mag],['Fire interval',spec.rate.toFixed(2)+'s'],['Reload',spec.rel.toFixed(2)+'s'],['Critical chance',Math.round((spec.critChance??.08)*100)+'%']]){
+        for(const [label,value] of [['Damage',spec.dmg+(spec.pel>1?' × '+spec.pel:'')],['Loaded',item.ammo+' / '+spec.mag],['Ammo',AMMO_TYPES[spec.ammoType].label+' · '+(p.ammoReserve[spec.ammoType]||0)],['Fire interval',spec.rate.toFixed(2)+'s'],['Reload',spec.rel.toFixed(2)+'s'],['Critical chance',Math.round((spec.critChance??.08)*100)+'%']]){
           const cell=document.createElement('div');addText(cell,'dt',label);addText(cell,'dd',String(value));stats.appendChild(cell);
         }
         details.appendChild(stats);

@@ -1,3 +1,4 @@
+import {AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES} from '../js/config.js';
 import assert from 'node:assert/strict';
 
 const noop = () => {};
@@ -165,7 +166,7 @@ console.log('Spectator lifecycle passed.');
 
 window.__lc.start();
 assert.equal(game.P.slots.length,5);
-assert.ok(game.loot.filter(l=>l.type==='ammo_box').length===20);
+assert.equal(game.loot.filter(ammoTypeOf).length,49);
 const supplies=game.loot.filter(l=>['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type));
 assert.ok(supplies.length<40,'consumables should be uncommon floor loot');
 // Isolate reward accounting from nearby bots, which can legitimately collect
@@ -181,21 +182,62 @@ for(const rare of [false,true]){
     e.x=opened.x<2800?5400:200;e.y=opened.y<2800?5400:200;
     e.think=99;e.goal=null;e.target=null;
   }
-  const beforeAmmo=game.P.ammoReserve, beforeSupplies=inventorySupplies();
+  const beforeAmmo={...game.P.ammoReserve}, beforeSupplies=inventorySupplies();
   window.__lc.openChest(opened);
   for(let i=0;i<50;i++)window.__lc.step(1/60);
   assert.ok(opened.opened);
-  const ammoDrops=game.loot.filter(l=>l.type==='ammo_box'&&l.fromChest);
-  const awardedAmmo=game.P.ammoReserve-beforeAmmo+ammoDrops.reduce((n,l)=>n+l.amount,0);
-  assert.ok(awardedAmmo>=(rare?60:30)&&awardedAmmo<=(rare?96:56),'chest must award ammo within its reward range');
+  const ammoDrops=game.loot.filter(l=>ammoTypeOf(l)&&l.fromChest);
+  const guns=game.loot.filter(l=>l.type==='gun'&&l.fromChest);
+  assert.ok(guns.length>0,'weapons must not be picked up automatically by default');
+  assert.ok(guns.every(l=>!GUNS[l.gun.k].exotic),'standard and rare chests never award exotics');
+  const types=new Set(guns.map(l=>GUNS[l.gun.k].ammoType));
+  const awarded={};
+  for(const id of AMMO_IDS){
+    const n=game.P.ammoReserve[id]-beforeAmmo[id]+ammoDrops.filter(l=>ammoTypeOf(l)===id).reduce((n,l)=>n+l.amount,0);
+    awarded[id]=n;
+    if(types.has(id))assert.ok(n>=Math.round(AMMO_TYPES[id].min*(rare?1.5:1))&&n<=Math.round(AMMO_TYPES[id].max*(rare?1.5:1)),'chest must award compatible ammo');
+    else assert.equal(n,0,'chest must not award unrelated ammo');
+  }
   const awardedSupplies=inventorySupplies()-beforeSupplies+game.loot.filter(l=>l.fromChest&&supplyTypes.includes(l.type)).reduce((n,l)=>n+(l.count??1),0);
   assert.ok(awardedSupplies>=(rare?2:1)&&awardedSupplies<=2,'chest must award its guaranteed consumables');
   // Drops may be just outside the automatic pickup radius; confirm that
   // collecting the remaining reward credits the player exactly once.
   for(const drop of ammoDrops)assert.ok(window.__lc.inventory.takeItem(game.P,drop,true),'chest ammo must be collectible');
-  assert.equal(game.P.ammoReserve,beforeAmmo+awardedAmmo,'chest ammo must reach player reserve');
+  for(const id of AMMO_IDS)assert.equal(game.P.ammoReserve[id],beforeAmmo[id]+awarded[id],'chest ammo must reach matching reserve');
 }
 console.log('Chest supply and reserve integration passed.');
+
+// Every exotic has its own single-use terminal with contestant-specific requirements.
+window.__lc.start('works');
+const vaults=game.loot.filter(l=>l.vault);
+assert.equal(vaults.length,6);assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,6);
+assert.deepEqual(vaults.map(l=>l.challenge.weapon).sort(),VAULT_CHALLENGES.map(l=>l.weapon).sort());
+assert.ok(vaults.every(l=>GUNS[l.challenge.weapon].exotic));
+const frost=vaults.find(l=>l.poi==='works');
+for(const e of game.ents.slice(1)){e.x=5400;e.y=5400;e.think=99;e.goal=null;e.target=null;}
+game.P.x=frost.x;game.P.y=frost.y;
+window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.equal(frost.opened,false,'locked vault rejects interaction');
+const local=game.loot.find(l=>l.type==='chest'&&l.poi==='works'&&!l.rare);
+game.P.x=local.x;game.P.y=local.y;window.__lc.openChest(local);
+for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.ok(local.opened);game.P.x=frost.x;game.P.y=frost.y;
+window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.equal(frost.opened,false,'local chest alone does not satisfy shield condition');
+game.P.armor=50;window.__lc.openChest(frost);
+for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.ok(frost.opened);
+const exotic=game.loot.find(l=>l.type==='gun'&&l.gun.k==='frostbite');
+assert.ok(exotic&&window.__lc.inventory.takeItem(game.P,exotic,true),'vault unlock grants its unique manual pickup');
+assert.ok(!game.loot.includes(frost),'vault consumed once');
+window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,6);
+assert.ok(!game.P.poiChests,'POI challenge progress resets');
+const baselineScale=game.scale;game.P.slots[1]={k:'sniper_rare',ammo:5};
+window.__lc.selectSlot(1);for(let i=0;i<70;i++)window.__lc.draw();
+assert.ok(Math.abs(game.zoom-baselineScale*.72)<.015,'all sniper rarities zoom out on equip');
+window.__lc.selectSlot(0);for(let i=0;i<70;i++)window.__lc.draw();
+assert.ok(Math.abs(game.zoom-baselineScale)<.015,'switching restores normal zoom');
+console.log('POI exotic conditions, one-time reward, reset and scoped zoom passed.');
 
 // A long but isolated match verifies timed shared caches and their reset.
 window.__lc.start();
@@ -214,13 +256,13 @@ window.__lc.openChest(cache);
 for(let i=0;i<30;i++)cacheStep();
 assert.equal(cache.opened,false,'remote chest interaction must be rejected');
 game.P.x=cache.x;game.P.y=cache.y;
-const cacheAmmo=game.P.ammoReserve;
+const cacheAmmo={...game.P.ammoReserve};
 window.__lc.openChest(cache);
 for(let i=0;i<27;i++)cacheStep();
 assert.ok(cache.opened,'cache can be opened using the same chest interaction');
-const cacheRewards=game.loot.filter(l=>l.fromChest&&l.type==='ammo_box');
+const cacheRewards=game.loot.filter(l=>l.fromChest&&ammoTypeOf(l));
 for(const item of cacheRewards)if(Math.hypot(item.x-cache.x,item.y-cache.y)<=64)window.__lc.inventory.takeItem(game.P,item,true);
-assert.ok(game.P.ammoReserve-cacheAmmo>=64,'shared cache supplies must be collectible');
+assert.equal(AMMO_IDS.filter(id=>game.P.ammoReserve[id]>cacheAmmo[id]).length,3,'cache must award three distinct ammo types');
 game.P.x=game.zone.x;game.P.y=game.zone.y;
 while(game.time<108)cacheStep();
 assert.equal(game.loot.filter(l=>l.resupply).length,1,'second cache should arrive once');

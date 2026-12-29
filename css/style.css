@@ -116,3 +116,23 @@ button{font:inherit;font-weight:700;font-size:1.1rem;background:var(--hot);color
 .match-rewards{color:#f1d18c!important;text-align:center;font-weight:700}
 @media(max-width:820px){.lobby-play{grid-template-columns:1fr 1fr;min-height:unset;gap:12px}.lobby-stage{min-height:245px;grid-column:2;grid-row:1}.lobby-progress-panel{grid-column:1/-1}.lobby-nav button{padding:9px 12px}.play-info{padding:14px}}
 @media(max-width:540px){#lobby-shell{padding:12px;gap:10px}.lobby-play{grid-template-columns:1fr;align-items:stretch}.lobby-stage{grid-column:1;grid-row:1;min-height:173px;height:26vh}.stage-ring{width:122px}#lobby-avatar{width:140px}.stage-label{padding:6px 15px;gap:1px}.stage-label strong{font-size:.9rem}.stage-label span{font-size:.65rem}.lobby-progress-panel{grid-column:1}.lobby-brand{font-size:1rem}.lobby-balance{font-size:.68rem}.lobby-balance span{padding:5px 6px}.cosmetic-grid,.tier-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lobby-panel{padding:12px}.lobby-page{min-height:350px}}
+
+.ammo-families{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.ammo-families .ammo-family{font-size:.76rem;font-weight:700;white-space:nowrap}.inv-reserve>div{flex:1;min-width:0}
+
+/* Progression dashboards and the island briefing. */
+.vault-brief,.next-reward{display:grid;gap:5px;margin:12px 0;padding:11px;background:#332f49;border:1px solid #8c76ad;border-radius:8px;color:#eee2ff;font-size:.82rem}
+.vault-brief span,.next-reward span{color:#c8c2d8;font-size:.74rem}
+.page-toolbar,.pass-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:13px;background:#112a24;border:1px solid #49685a;border-radius:10px;margin:14px 0;color:#e9d39e;font-size:.86rem}
+.page-toolbar label{display:flex;align-items:center;gap:8px;color:#bcd0c4}
+.page-toolbar select{background:#29463b;color:#f1efdf;border:1px solid #63806c;border-radius:6px;padding:8px;max-width:100%;font:inherit}
+.pass-summary>div{display:grid;gap:6px;flex:1;min-width:160px}
+.pass-summary span{font-size:.79rem;color:#b9d1c4}.pass-summary progress,.milestone-card progress{width:100%;accent-color:#e7ca82}
+.tier-card button{margin-top:auto;padding:8px;background:#dfc180;color:#152b21;font-size:.79rem}.tier-card button:disabled{background:#345044;color:#b2c4b8;opacity:.8}
+.subsection-title{margin:24px 0 10px;color:#e5d1a2}.milestone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:9px}
+.milestone-card{display:grid;gap:8px;background:#142e25;border:1px solid #49685a;padding:11px;border-radius:8px;font-size:.84rem}.milestone-card span{font-size:.73rem;color:#afc8b8}
+.history-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px 8px;border-bottom:1px solid #49685a;font-size:.82rem;align-items:center}.history-row strong{color:#f2d384}.history-row span{color:#bed0c4}
+@media(max-width:480px){.page-toolbar{padding:8px}.history-row{font-size:.68rem}.ammo-families{gap:4px 6px}.ammo-families .ammo-family{font-size:.7rem}}
+
+.ammo-families .ammo-family{display:flex;align-items:center;justify-content:space-between;gap:4px}.ammo-drop{width:auto;margin:0;padding:3px 5px;min-height:24px;background:#35584a;color:#e5efe7;font-size:.65rem}.ammo-drop:disabled{opacity:.35}
+
+@media(max-width:420px){.ammo-families .ammo-family{white-space:normal;flex-wrap:wrap}.ammo-drop{min-height:28px}.inv-reserve img{width:32px;height:32px}}

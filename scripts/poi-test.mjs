@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {DISTRICTS,buildPOILayout,districtAt} from '../js/systems/pois.js';
 import {createMatchSystem} from '../js/systems/match.js';
 import {createWorld} from '../js/systems/world.js';
-import {W,N} from '../js/config.js';
+import {W,N,AMMO_IDS,ammoTypeOf} from '../js/config.js';
 import {buildGroundDecor} from '../js/systems/render.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const raw=createWorld(W), buildings=[], bushes=[];
@@ -62,10 +62,10 @@ for(let seed=1;seed<=9;seed++){
   get walls(){return world.walls;},addChests(spots){ctx.loot.push(...spots.map(p=>({...p,type:'chest',opened:false})));},cam:{},card:{style:{}},title:{},go:{},input:{keys:{},sticks:{},mouse:{}}};
  createMatchSystem(ctx).start(DISTRICTS[seed-1].id);
  assert.equal(ctx.ents.length,N);assert.equal(ctx.loot.filter(l=>l.type==='chest').length,79);assert.equal(ctx.loot.filter(l=>l.type==='chest'&&l.rare).length,1);
- assert.equal(ctx.loot.filter(l=>l.type==='gun').length,80);assert.equal(ctx.loot.filter(l=>l.type==='ammo_box').length,20);
+ assert.equal(ctx.loot.filter(l=>l.type==='gun').length,80);assert.equal(ctx.loot.filter(ammoTypeOf).length,49);for(const id of AMMO_IDS)assert.equal(ctx.loot.filter(l=>ammoTypeOf(l)===id).length,7);
  for(const d of DISTRICTS)assert.equal(ctx.loot.filter(l=>l.type==='chest'&&!l.rare&&l.poi===d.id).length,d.chests,d.name);
  for(const p of ctx.loot)assert.ok(!world.hitsWall(p.x,p.y,16),'loot collision '+JSON.stringify(p));
  for(const e of ctx.ents)assert.ok(!world.hitsWall(e.x,e.y,e.r),'spawn collision');
  assert.equal(districtAt(ctx.P.x,ctx.P.y,W).id,DISTRICTS[seed-1].id);
 }
-console.log('POI loot and deployment stress passed across 9 map resets: 78 standard + 1 rare chest, 80 floor weapons, 20 ammo boxes per match.');
+console.log('POI loot and deployment stress passed across 9 map resets: 78 standard + 1 rare chest, 80 floor weapons, 49 typed ammo packs per match.');

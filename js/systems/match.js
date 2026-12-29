@@ -1,4 +1,4 @@
-import { N, TAU } from "../config.js";
+import { N, TAU,AMMO_IDS,AMMO_TYPES,ammoDrop } from "../config.js";
 
 import { makeLoadout } from "./inventory.js";
 import { rollSupply } from "./loot.js";
@@ -56,7 +56,7 @@ export function createMatchSystem(ctx) {
       if(!used.includes(p))used.push(p);ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
     }
     for(let i=0;i<12;i++){const p=spot(p=>far(p,55),25);used.push(p);ctx.loot.push({...p,type:rollSupply(),count:1});}
-    for(let i=0;i<20;i++){const p=spot(p=>far(p,55),25);used.push(p);ctx.loot.push({...p,type:'ammo_box',amount:Math.round(ctx.rnd(18,36))});}
+    for(let i=0;i<49;i++){const p=spot(p=>far(p,55),25),id=AMMO_IDS[i%AMMO_IDS.length],a=AMMO_TYPES[id];used.push(p);ctx.loot.push({...p,...ammoDrop(id,Math.round(ctx.rnd(a.min,a.max)))});}
     const names = ['Juniper','Moss','Ace','Vex','Pickle','Rook','Nova','Biscuit','Fang','Echo','Tango','Waffle','Grit','Sable','Zed','Maple','Bruno','Kit','Flint','Onyx','Pepper','Jinx','Cobalt','Hazel','Ridge','Mango','Sprocket','Luna','Dune'];
     ctx.ents = [];
     for (let i = 0; i < N; i++) {

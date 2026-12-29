@@ -99,3 +99,7 @@ Eight deterministic full-match AI-only seeds, 30 Hz; all three configurations co
 | Caches placed near active contestants, expanded AI interest, inventory re-pickup fix | 230.9 s | 11/16 |
 
 The second configuration had a 50% cache claim rate. Placement now prefers valid spots 170–650 world units from at least one living contestant within the upcoming safe circle; bots consider resupply caches from a greater distance when low on health, shield, or reserve. Rewards remain unchanged. The updated sample improved usage but lengthened average matches, so check a larger 100-match sample and human playtests before further tuning. Evaluation now records remaining contestants, inventory upgrades, average shield at 30/60/90 seconds, and cache spawn/claim totals.
+
+## Typed ammo and POI exotic progression
+
+With seven independent ammo families and six shared conditional vaults, the first eight-seed AI-only run completed 8/8 matches, averaging 230.6 seconds with 9/16 resupply caches claimed. This is similar to the preceding 230.9-second sample, but changed loot placement changes random sequences. The next evaluation also records exotic vault claims, exotic holders, and contestants with no usable ammo at the checkpoints. Human playtesting remains necessary before changing the exotic requirements or ammo quantities.

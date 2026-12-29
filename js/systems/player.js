@@ -3,7 +3,7 @@ import { activeGun } from "./inventory.js";
 export function createPlayerSystem(ctx) {
   function findTarget() {
     const weapon=activeGun(ctx.P);if(!weapon)return null;
-    const G=ctx.GUNS[weapon.k],reach=Math.min(G.spd*G.life,weapon.k==='sniper'?650:480);
+    const G=ctx.GUNS[weapon.k],reach=Math.min(G.spd*G.life,G.scope?650:480);
     let best = null, bd = Infinity;
     for (const o of ctx.ents) {
       if (o === ctx.P || o.hp <= 0) continue;
