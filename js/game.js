@@ -125,6 +125,6 @@ const update=simulation.update;
 
 
 
-bootGame({go:document.getElementById('go'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
+bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
 window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
 
