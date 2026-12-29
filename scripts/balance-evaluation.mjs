@@ -31,12 +31,12 @@ Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const game=await import('../js/game.js');
 const results=[];
 for(let i=1;i<=100;i++){
- seed=i; window.__lc.start(); game.P.bot=true;
- for(let t=0;t<21000&&game.state==='play';t++){
+ seed=i; window.__lc.startEvaluation();
+ for(let t=0;t<21000&&game.ents.filter(e=>e.hp>0).length>1;t++){
   window.__lc.step(1/30);
   assert.ok(game.ents.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)), 'invalid position');
  }
- const row={seed:i,seconds:game.time,completed:game.state==='over'};
+ const row={seed:i,seconds:game.time,completed:game.ents.filter(e=>e.hp>0).length<=1};
  results.push(row); console.log(JSON.stringify(row));
 }
 console.log(JSON.stringify({matches:results.length,completed:results.filter(r=>r.completed).length,averageSeconds:results.reduce((s,r)=>s+r.seconds,0)/results.length}));
