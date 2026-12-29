@@ -2,7 +2,7 @@ import { EXOTICS, W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS } from "./config.js
 import { rnd, clamp, dist } from "./math.js";
 import { createWorld } from "./systems/world.js";
 import { createCanvasTools } from "./systems/canvas.js";
-import { createLootTools } from "./systems/loot.js";
+import { createLootTools, rollSupply } from "./systems/loot.js";
 import { createBotSystem } from "./systems/bots.js";
 import { createCombatSystem } from "./systems/combat.js";
 import { createRenderer } from "./systems/render.js";
@@ -11,7 +11,8 @@ import { DISTRICTS, createMatchSystem } from "./systems/match.js";
 import { createZoneSystem, ZONE_RADII } from "./systems/zone.js";
 import { createSimulationSystem } from "./systems/simulation.js";
 import { createPlayerSystem } from "./systems/player.js";
-import { createInventorySystem } from "./systems/inventory.js";
+import { createInventorySystem, makeLoadout, selectSlot, useSlot, rearrange, dropSlot } from "./systems/inventory.js";
+import { createInventoryUI } from "./systems/inventory-ui.js";
 import { bootGame } from "./systems/lifecycle.js";
 import { createSpawnMenu } from "./systems/dev-menu.js";
 
@@ -47,7 +48,7 @@ const renderContext={
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
   GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
-  nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap
+  nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap,selectItem,inventoryOpen:()=>inventoryUI.open
 };
 const {circ,rect,text}=createCanvasTools(g,TAU);
 renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
@@ -56,7 +57,28 @@ let chests=[],activeChest=null,openingChest=null;
 function addChests(){openingChest=null;chests=[];for(let i=0;i<78;i++){const p=freeSpot();const c={...p,type:'chest',rare:false,opened:false};chests.push(c);loot.push(c)}const p=freeSpot();const c={...p,type:'chest',rare:true,opened:false};chests.push(c);loot.push(c)}
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
 function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
-function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);if(c.rare){loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic',fromChest:true});loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun('pulse_legendary'),rarity:'legendary',fromChest:true})}else{const r=rarityPick(),k=pickGun(),id=rarityGun(k,r);loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(id),rarity:r.id,fromChest:true});if(Math.random()<.58){const r2=rarityPick(),k2=pickGun();loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun(rarityGun(k2,r2)),rarity:r2.id,fromChest:true})}}}
+function finishChestOpen(c){
+  if(!c||c.opened)return;
+  c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);
+  const drops=[];
+  if(c.rare){
+    drops.push({type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic'});
+    drops.push({type:'gun',gun:gun('pulse_legendary'),rarity:'legendary'});
+  }else{
+    const r=rarityPick();drops.push({type:'gun',gun:gun(rarityGun(pickGun(),r)),rarity:r.id});
+    if(Math.random()<.42){const r2=rarityPick();drops.push({type:'gun',gun:gun(rarityGun(pickGun(),r2)),rarity:r2.id});}
+  }
+  // Each chest contains a supply and ammunition; extra supplies appear frequently.
+  drops.push({type:rollSupply(),count:1});
+  if(c.rare||Math.random()<.58)drops.push({type:rollSupply(),count:1});
+  drops.push({type:'ammo_box',amount:Math.round(rnd(c.rare?60:30,c.rare?96:56))});
+  drops.forEach((drop,j)=>{
+    const angle=j*TAU/drops.length;
+    const candidate={x:clamp(c.x+Math.cos(angle)*42,35,W-35),y:clamp(c.y+Math.sin(angle)*42,35,W-35)};
+    const p=hitsWall(candidate.x,candidate.y,16)?{x:c.x,y:c.y}:candidate;
+    loot.push({...p,...drop,fromChest:true});
+  });
+}
 function updateBotChest(e,dt){
   const c=e.goal?.chest;
   if(!c||c.opened||e.urgent||e.target?.hp>0||dist(e,c)>64||openingChest?.chest===c){
@@ -120,7 +142,7 @@ ui('watch-prev')?.addEventListener('click',()=>cycleSpectator(-1));
 ui('watch-next')?.addEventListener('click',()=>cycleSpectator(1));
 ui('watch-exit')?.addEventListener('click',showResults);
 function showLobby(){
-  state='menu'; card.style.display='flex';
+  inventoryUI.close();state='menu'; card.style.display='flex';
   ui('title').textContent='Last Circle';
   ui('msg').textContent='Choose your starting district, or let the island decide.';
   ui('go').textContent='Deploy';
@@ -140,9 +162,15 @@ export function move(e,dx,dy){
  const ny=clamp(e.y+dy,e.r,W-e.r);if(!hitsWall(e.x,ny,e.r))e.y=ny;else hit=true;
  return hit;
 }
-function nearGun(e){return inventory.nearGun(e)}
+function nearGun(e){return inventory.nearItem(e)}
 function autoTake(e){return inventory.autoTake(e)}
-function takeGun(e,l){return inventory.takeGun(e,l)}
+function takeGun(e,l){return inventory.takeItem(e,l,true)}
+function selectItem(e,index){
+  if(!e.slots[index])return;
+  if(e===P&&e.cur===index){inventoryUI.show(index);return;}
+  selectSlot(e,index);
+}
+function toggleInventory(){inventoryUI.toggle();}
 function end(win,place){if(!evaluationMode)match.end(win,place)}
 
 
@@ -151,19 +179,25 @@ function end(win,place){if(!evaluationMode)match.end(win,place)}
 
 const inputContext={
   cv, get state(){return state}, get P(){return P}, get time(){return time}, get W_(){return W_},
-  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun, toggleSpawnMenu:()=>spawnMenu?.toggle()
+  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,toggleInventory,inventoryOpen:()=>inventoryUI.open, toggleSpawnMenu:()=>spawnMenu?.toggle()
 };
 const renderer=createRenderer(renderContext);
 const draw=renderer.draw;
 const input=createInputSystem(inputContext);
 const inventory=createInventorySystem({get loot(){return loot},dist});
+const inventoryUI=createInventoryUI({
+  get P(){return P},get state(){return state},
+  select:(i)=>selectSlot(P,i),swap:(from,to)=>rearrange(P,from,to),
+  use:(i)=>useSlot(P,i),drop:(i)=>dropSlot(P,i,loot),
+  clearInput(){for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;}
+});
 const spawnMenu=createSpawnMenu({
   wrap:document.getElementById("wrap"), get state(){return state}, get P(){return P},
   GUNS, RARITIES, BASE_GUNS, gun,
   spawnGun(id){const p=spawnPoint();loot.push({...p,type:"gun",gun:gun(id),rarity:GUNS[id]?.rarity||"common",fromDevMenu:true});},
-  spawnLoot(type){const p=spawnPoint();loot.push({...p,type,fromDevMenu:true});},
+  spawnLoot(type){const p=spawnPoint();loot.push({...p,type,...(type==="ammo_box"?{amount:36}:{count:1}),fromDevMenu:true});},
   spawnChest(rare){const p=spawnPoint();const c={...p,type:"chest",rare,opened:false,fromDevMenu:true};chests.push(c);loot.push(c);},
-  spawnBot(){const p=spawnPoint();const names=["Test Bot","Spawn Bot","Practice Bot"];ents.push({...p,r:16,hp:100,armor:0,meds:0,guns:[gun("pistol")],cur:0,cd:0,rel:0,heal:0,a:rnd(0,TAU),kills:0,bot:true,name:names[ents.length%names.length],col:"#62b6ff",think:0,strafe:1,goal:null,skill:.55,seen:0,stuck:0,side:1});},
+  spawnBot(){const p=spawnPoint();const names=["Test Bot","Spawn Bot","Practice Bot"];ents.push({...p,r:16,hp:100,armor:0,...makeLoadout(gun("pistol")),cd:0,rel:0,heal:0,a:rnd(0,TAU),kills:0,bot:true,name:names[ents.length%names.length],col:"#62b6ff",think:0,strafe:1,goal:null,skill:.55,seen:0,stuck:0,side:1});},
   spawnCrate(){const p=spawnPoint();const s=54;addWall({x:p.x-s/2,y:p.y-s/2,w:s,h:s,crate:1});},
   spawnBush(){const p=spawnPoint();bushes.push({...p,r:42});}
 });
@@ -171,15 +205,16 @@ function spawnPoint(){const a=rnd(0,TAU),d=rnd(72,112);return{x:clamp(P.x+Math.c
 
 const playerSystem=createPlayerSystem({
   GUNS,dist,hidden,sight,move,fire,cam,
-  get P(){return P},get ents(){return ents},get zoom(){return zoom},get W_(){return W_},get H_(){return H_},input
+  inventoryOpen:()=>inventoryUI.open,get P(){return P},get ents(){return ents},get zoom(){return zoom},get W_(){return W_},get H_(){return H_},input
 });
 const updatePlayer=playerSystem.updatePlayer;
 
 const matchContext={
   W,rnd,dist,world,addWall,freeSpot,gun,pickGun,addChests,cam,card,
   get buildings(){return buildings},set buildings(v){buildings=v},
-  onStart(){spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
+  onStart(){inventoryUI.close();spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
   onEnd({win,place,seconds,kills}){
+    inventoryUI.close();
     playCue('result');
     if(ui('spectate'))ui('spectate').hidden=win||ents.filter(e=>e.hp>0).length<2;
     if(ui('setup'))ui('setup').hidden=true;
@@ -204,6 +239,7 @@ const simulation=createSimulationSystem({
 function update(dt){
   const wasShrinking=zone.shrinking;
   simulation.update(dt);
+  inventoryUI.update();
   if(state==='play'&&!wasShrinking&&zone.shrinking)playCue('zone');
   if(state==='spectate'){
     if(ents.filter(e=>e.hp>0).length<2)showResults();
@@ -215,6 +251,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

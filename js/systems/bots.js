@@ -1,3 +1,4 @@
+import { activeGun,gunItems,canStore,canUse,useSlot,selectSlot,supplyCount } from "./inventory.js";
 export function createBotSystem(ctx) {
   const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
 
@@ -30,10 +31,12 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      if (!it.gun && !['chest','med','armor','bandage','shield_small','shield_large','repair'].includes(it.type)) continue;
-      if (it.type === 'chest' && it.opened) continue;
-      const d = ctx.dist(e, it);
-      const want = it.type === 'chest' ? e.guns.length < 2 || e.guns.some(w=>w.k==='pistol') : it.type === 'bandage' ? e.hp <= 65 : it.type === 'shield_small' ? e.armor <= 35 : it.type === 'shield_large' ? e.armor <= 85 : it.type === 'repair' ? e.armor > 0 && e.armor <= 85 : it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
+      const d=ctx.dist(e,it);if(d>=ld)continue;
+      const count=gunItems(e).length;
+      const want=it.type==='chest'?!it.opened&&(count<2||e.ammoReserve<60||e.slots.includes(null)):
+        it.type==='gun'?count<2&&canStore(e,it):
+        it.type==='ammo_box'?e.ammoReserve<120:
+        canStore(e,it)&&canUse(e,it.type);
       if (want && d < ld) { l = it; ld = d; }
     }
     if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest' ? l : null };
@@ -42,19 +45,29 @@ export function createBotSystem(ctx) {
   }
 
   function updateBot(e, dt) {
-    if ((e.think -= dt) <= 0) botThink(e);
+    if ((e.think -= dt) <= 0){
+      if(!e.heal){
+        const i=e.slots.findIndex(s=>s?.type&&s.type!=='med'&&canUse(e,s.type));if(i>=0)useSlot(e,i);
+      }
+      const w=activeGun(e);
+      if(!w||(!w.ammo&&!e.ammoReserve)){
+        const i=e.slots.findIndex(s=>s?.k&&(s.ammo>0||e.ammoReserve>0));if(i>=0)selectSlot(e,i);
+      }
+      botThink(e);
+    }
+    const w=activeGun(e),spec=w&&ctx.GUNS[w.k];
     let ang = null, sp = 165;
     const t = e.target;
     if (t && t.hp > 0 && !e.urgent) {
       const d = ctx.dist(e, t), want = Math.atan2(t.y - e.y, t.x - e.x) + Math.sin(ctx.time * 3 + e.kills + e.skill * 20) * (1 - e.skill) * .35;
       const diff = Math.atan2(Math.sin(want - e.a), Math.cos(want - e.a)); e.a += ctx.clamp(diff, -6 * dt, 6 * dt);
-      if (e.hp < 35 && e.meds && d > 220) ctx.startHeal(e);
-      if (Math.abs(diff) < .3 && d < ctx.GUNS[e.guns[e.cur].k].spd * ctx.GUNS[e.guns[e.cur].k].life && Math.random() < e.skill) ctx.fire(e);
-      const ideal = { double_barrel: 90, dragon_breath: 110, dmr: 340, shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[ctx.GUNS[e.guns[e.cur].k].model||e.guns[e.cur].k] || 240;
+      if (e.hp < 35 && supplyCount(e,"med") && d > 220) ctx.startHeal(e);
+      if (spec && Math.abs(diff) < .3 && d < spec.spd * spec.life && Math.random() < e.skill) ctx.fire(e);
+      const ideal = { double_barrel: 90, dragon_breath: 110, dmr: 340, shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[spec?.model||w?.k] || 240;
       ang = want + (d > ideal + 60 ? 0 : d < ideal - 60 ? Math.PI : Math.PI / 2 * e.strafe); sp = 130;
     } else {
-      if (e.hp < 75 && e.meds && !e.urgent) ctx.startHeal(e);
-      if (e.guns[e.cur].ammo < ctx.GUNS[e.guns[e.cur].k].mag) ctx.reload(e);
+      if (e.hp < 75 && supplyCount(e,"med") && !e.urgent) ctx.startHeal(e);
+      if(w&&w.ammo<spec.mag)ctx.reload(e);
       if (e.goal && ctx.dist(e, e.goal) > 10) { ang = Math.atan2(e.goal.y - e.y, e.goal.x - e.x); e.a = ang; }
       if (t && t.hp > 0) { e.a = Math.atan2(t.y - e.y, t.x - e.x); if (Math.random() < e.skill * .5) ctx.fire(e); }
     }

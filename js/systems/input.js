@@ -8,14 +8,15 @@ export function createInputSystem(ctx) {
     if (ev.ctrlKey || ev.metaKey) return;
     keys[ev.code] = true;
     if (ctx.state !== 'play') return;
+    if(ev.code==='KeyI'){ev.preventDefault();if(!ev.repeat)ctx.toggleInventory();return;}
+    if(ctx.inventoryOpen?.()){if(ev.code==='Escape')ctx.toggleInventory();return;}
     if (ev.code === 'F2') { ev.preventDefault(); ctx.toggleSpawnMenu?.(); return; }
     if (ev.code === 'Escape') { ctx.toggleSpawnMenu?.(false); return; }
     if (ev.code.startsWith('Arrow') || ev.code === 'Space') ev.preventDefault();
     if (ev.code === 'KeyH') ctx.startHeal(ctx.P);
     if (ev.code === 'KeyQ') ctx.swap(ctx.P);
     if (ev.code === 'KeyR') ctx.reload(ctx.P);
-    if (ev.code === 'Digit1' && ctx.P.cur !== 0) ctx.swap(ctx.P);
-    if (ev.code === 'Digit2' && ctx.P.cur !== 1) ctx.swap(ctx.P);
+    if(/^Digit[1-5]$/.test(ev.code))ctx.selectSlot(ctx.P,Number(ev.code.slice(-1))-1);
     if (ev.code === 'KeyT') toggleAim();
     if (ev.code === 'KeyF') { const c = ctx.nearbyChest(ctx.P); if (c) ctx.openChest(c); }
     if (ev.code === 'KeyE') { const l = ctx.nearGun(ctx.P); if (l) ctx.takeGun(ctx.P, l); }
@@ -23,7 +24,7 @@ export function createInputSystem(ctx) {
   addEventListener('keyup', ev => { keys[ev.code] = false; });
   addEventListener('blur', () => { for (const k in keys) delete keys[k]; mouse.down = false; });
   ctx.cv.addEventListener('pointerdown', ev => {
-    ev.preventDefault(); if (ctx.state !== 'play') return;
+    ev.preventDefault(); if (ctx.state !== 'play'||ctx.inventoryOpen?.()) return;
     const p = pos(ev);
     const b = ctx.getButtons().find(b => p.x > b.x - 8 && p.x < b.x + b.w + 8 && p.y > b.y - 6 && p.y < b.y + b.h + 6);
     if (b) {
@@ -60,7 +61,7 @@ export function createInputSystem(ctx) {
   };
   ctx.cv.addEventListener('pointerup', up);
   ctx.cv.addEventListener('pointercancel', up);
-  ctx.cv.addEventListener('wheel', ev => { ev.preventDefault(); if (ctx.state === 'play' && ctx.P.cd <= 0) ctx.swap(ctx.P); }, { passive: false });
+  ctx.cv.addEventListener('wheel', ev => { ev.preventDefault(); if(ctx.state==='play'&&!ctx.inventoryOpen?.()&&ctx.P.cd<=0)ctx.swap(ctx.P,ev.deltaY<0?-1:1); }, { passive: false });
   ctx.cv.addEventListener('contextmenu', ev => ev.preventDefault());
   return {
     keys, mouse, sticks,

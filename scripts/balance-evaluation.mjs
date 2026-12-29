@@ -30,7 +30,8 @@ let seed=1;
 Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const game=await import('../js/game.js');
 const results=[];
-for(let i=1;i<=100;i++){
+const matchCount=Math.max(1,Math.min(1000,Number(process.env.MATCH_COUNT)||100));
+for(let i=1;i<=matchCount;i++){
  seed=i; window.__lc.startEvaluation();
  for(let t=0;t<21000&&game.ents.filter(e=>e.hp>0).length>1;t++){
   window.__lc.step(1/30);

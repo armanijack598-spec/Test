@@ -1,4 +1,7 @@
-import { SUPPLIES, N, TAU } from "../config.js";
+import { N, TAU } from "../config.js";
+
+import { makeLoadout } from "./inventory.js";
+import { rollSupply } from "./loot.js";
 
 export const DISTRICTS = [
   { id:'grove', name:'Copper Grove', x:.23, y:.24, color:'#597f50', radius:760 },
@@ -24,23 +27,17 @@ export function createMatchSystem(ctx) {
       const d = 70, a = (w - d) / 2; made++;
       ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a"});
       [{x,y,w:a,h:t},{x:x+w-a,y,w:a,h:t},{x,y:y+h-t,w:a,h:t},{x:x+w-a,y:y+h-t,w:a,h:t},{x,y:y+t,w:t,h:h-2*t},{x:x+w-t,y:y+t,w:t,h:h-2*t}].forEach(ctx.addWall);
-      for (let j = 0; j < 3; j++) {
-        const p = { x: x + ctx.rnd(45, w - 45), y: y + ctx.rnd(45, h - 45) };
-        ctx.loot.push(j ? { ...p, type: Math.random() < .5 ? 'med' : 'armor' } : { ...p, type: 'gun', gun: ctx.gun(ctx.pickGun()) });
-      }
+      const p={x:x+ctx.rnd(45,w-45),y:y+ctx.rnd(45,h-45)};
+      if(Math.random()<.65)ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
+      if(Math.random()<.18)ctx.loot.push({x:x+w/2,y:y+h/2,type:rollSupply(),count:1});
     }
     for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1 }); }
     for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52) });
-    for (let i = 0; i < 200; i++) {
-      const p = ctx.freeSpot(), r = Math.random();
-      ctx.loot.push(r < .55 ? { ...p, type: 'gun', gun: ctx.gun(ctx.pickGun()) } : { ...p, type: r < .78 ? 'med' : 'armor' });
-    }
-    // Chests replace most loose weapon spawns and remain the primary weapon source.
-    for (let i = ctx.loot.length - 1; i >= 0; i--) if (ctx.loot[i].type === 'gun' && Math.random() < .70) ctx.loot.splice(i, 1);
+    // Consumables and ammo are primarily chest rewards. Only a small subset spawns loose.
+    for(let i=0;i<60;i++)ctx.loot.push({...ctx.freeSpot(),type:'gun',gun:ctx.gun(ctx.pickGun())});
+    for(let i=0;i<12;i++)ctx.loot.push({...ctx.freeSpot(),type:rollSupply(),count:1});
+    for(let i=0;i<20;i++)ctx.loot.push({...ctx.freeSpot(),type:'ammo_box',amount:Math.round(ctx.rnd(18,36))});
     ctx.addChests();
-    for(const type of Object.keys(SUPPLIES)){
-      for(let i=0;i<5;i++)ctx.loot.push({...ctx.freeSpot(),type});
-    }
     const names = ['Juniper','Moss','Ace','Vex','Pickle','Rook','Nova','Biscuit','Fang','Echo','Tango','Waffle','Grit','Sable','Zed','Maple','Bruno','Kit','Flint','Onyx','Pepper','Jinx','Cobalt','Hazel','Ridge','Mango','Sprocket','Luna','Dune'];
     ctx.ents = [];
     for (let i = 0; i < N; i++) {
@@ -49,7 +46,7 @@ export function createMatchSystem(ctx) {
       do {
         p = district ? ctx.world.freeSpotNear(district.x * ctx.W, district.y * ctx.W, 490) : ctx.freeSpot();
       } while (ctx.ents.some(e => ctx.dist(e, p) < 300) && ++tries < 40);
-      ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, meds: i ? 0 : 1, guns: [ctx.gun('pistol')], cur: 0, cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
+      ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
     ctx.P = ctx.ents[0]; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;

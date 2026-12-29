@@ -1,8 +1,9 @@
-import { GUNS } from "../config.js";
+import { activeGun } from "./inventory.js";
 
 export function createPlayerSystem(ctx) {
   function findTarget() {
-    const G = ctx.GUNS[ctx.P.guns[ctx.P.cur].k], reach = Math.min(G.spd * G.life, ctx.P.guns[ctx.P.cur].k === 'sniper' ? 650 : 480);
+    const weapon=activeGun(ctx.P);if(!weapon)return null;
+    const G=ctx.GUNS[weapon.k],reach=Math.min(G.spd*G.life,weapon.k==='sniper'?650:480);
     let best = null, bd = Infinity;
     for (const o of ctx.ents) {
       if (o === ctx.P || o.hp <= 0) continue;
@@ -15,6 +16,7 @@ export function createPlayerSystem(ctx) {
   }
 
   function updatePlayer(dt) {
+    if(ctx.inventoryOpen?.()){ctx.input.lock=null;return;}
     let x = (ctx.input.keys.KeyD || ctx.input.keys.ArrowRight ? 1 : 0) - (ctx.input.keys.KeyA || ctx.input.keys.ArrowLeft ? 1 : 0);
     let y = (ctx.input.keys.KeyS || ctx.input.keys.ArrowDown ? 1 : 0) - (ctx.input.keys.KeyW || ctx.input.keys.ArrowUp ? 1 : 0);
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }

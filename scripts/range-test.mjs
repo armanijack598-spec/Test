@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {BASE_GUNS,EXOTICS,GUNS,SUPPLIES} from '../js/config.js';
 import {createCombatSystem} from '../js/systems/combat.js';
-import {createSimulationSystem,applySupply} from '../js/systems/simulation.js';
+import {createSimulationSystem} from '../js/systems/simulation.js';
+import {makeLoadout,useSlot,finishHeal,addAmmo} from '../js/systems/inventory.js';
 const noop=()=>{};
 function trial(k,distance,seed){
-  const make=x=>({x,y:0,r:16,a:0,hp:100,armor:0,cur:0,cd:0,rel:0,seen:0,kills:0,guns:[{k,ammo:GUNS[k].mag}]});
+  const make=x=>({x,y:0,r:16,a:0,hp:100,armor:0,cur:0,cd:0,rel:0,seen:0,kills:0,...makeLoadout({k,ammo:GUNS[k].mag})});
   const P=make(0),target=make(distance);
   target.bot=true;
   const ctx={P,GUNS,ents:[P,target],time:0,state:'play',shots:[],fx:[],loot:[],feed:[],
@@ -15,15 +16,16 @@ function trial(k,distance,seed){
   const sim=createSimulationSystem(ctx);
   for(let i=1;i<=360;i++){
     sim.update(1/60);
-    if(i===14 && k==='burst')assert.equal(P.guns[0].ammo,21);
+    if(i===14 && k==='burst')assert.equal(P.slots[0].ammo,21);
     if(target.hp<=0)return i/60;
   }
   return Infinity;
 }
 for(const type of Object.keys(SUPPLIES)){
-  const e={hp:50,armor:20,guns:[{k:'pistol',ammo:1}]};
-  assert(applySupply(e,type,GUNS));
-  assert(e.hp>50||e.armor>20||e.boost>0||e.guns[0].ammo>1);
+  const e={hp:50,armor:20,...makeLoadout({k:'pistol',ammo:1})};
+  if(type==='ammo_box'){assert(addAmmo(e,24));assert.equal(e.ammoReserve,60);continue;}
+  e.slots[1]={type,count:1};assert(useSlot(e,1));
+  assert(e.hp>50||e.armor>20||e.boost>0);
 }
 for(const k of [...BASE_GUNS,...EXOTICS,'rifle_legendary','sniper_legendary']){
   const results=[80,240,420].map(d=>{

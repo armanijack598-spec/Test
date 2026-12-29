@@ -1,3 +1,7 @@
+const supplyWeights=[['med',19],['bandage',22],['shield_small',23],['shield_large',12],['adrenaline',12],['repair',12]];
+export function rollSupply(random=Math.random){
+  let r=random()*100;for(const [type,weight] of supplyWeights){if((r-=weight)<0)return type;}return 'bandage';
+}
 export function createLootTools(GUNS, RARITIES, ODDS, rnd) {
   const gun=k=>({k,ammo:GUNS[k].mag});
   const total=Object.values(ODDS).reduce((a,b)=>a+b,0);

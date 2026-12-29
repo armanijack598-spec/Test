@@ -48,7 +48,7 @@ globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, prev
 assert.equal(chest.opened, false, 'chest should require a short opening interaction');
 for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
 assert.ok(chest.opened, 'chest should open after the interaction completes');
-assert.ok(game.loot.some(item => item.type === 'gun' && item.fromChest), 'opening a chest should create weapon loot');
+assert.ok(game.loot.some(item => item.type === 'gun' && item.fromChest)||game.P.slots.filter(item=>item?.k).length>1, 'opening a chest should create weapon loot');
 
 game.P.rel = 0; game.P.cd = 0;
 globalEvents.get('keydown')({ code: 'Space', ctrlKey: false, metaKey: false, preventDefault: noop });
@@ -127,3 +127,17 @@ assert.equal(game.state,'over');
 window.__lc.start();
 assert.equal(game.state,'play');
 console.log('Spectator lifecycle passed.');
+
+window.__lc.start();
+assert.equal(game.P.slots.length,5);
+assert.ok(game.loot.filter(l=>l.type==='ammo_box').length===20);
+const supplies=game.loot.filter(l=>['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type));
+assert.ok(supplies.length<40,'consumables should be uncommon floor loot');
+const opened=game.loot.find(l=>l.type==='chest');
+game.P.x=opened.x;game.P.y=opened.y;
+window.__lc.openChest(opened);
+for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.ok(opened.opened);
+assert.ok(game.loot.some(l=>l.type==='ammo_box'&&l.fromChest)||game.P.ammoReserve>36,'chest must award ammo');
+assert.ok(game.loot.some(l=>l.fromChest&&['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type))||game.P.slots.some(l=>l?.type&&l.type!=='med')||game.P.slots.some(l=>l?.type==='med'&&l.count>1),'chest must award a consumable');
+console.log('Chest supply and reserve integration passed.');

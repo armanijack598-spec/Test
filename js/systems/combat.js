@@ -1,9 +1,11 @@
+import {activeGun,activeItem,cycleSlot,useSlot,dropSlot} from "./inventory.js";
 export function createCombatSystem(ctx) {
   const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
-  function reload(e) { const w = e.guns[e.cur]; if (!e.rel && w.ammo < ctx.GUNS[w.k].mag) e.rel = ctx.GUNS[w.k].rel; }
+  function reload(e) { const w=activeGun(e); if(w&&!e.rel&&e.ammoReserve>0&&w.ammo<ctx.GUNS[w.k].mag){e.reloadItem=w;e.rel=ctx.GUNS[w.k].rel;} }
   function fire(e, followUp=false) {
-    const w = e.guns[e.cur], s = ctx.GUNS[w.k];
-    if (e.cd > 0 || e.rel > 0) return;
+    if(e.cd>0||e.rel>0)return;
+    const w=activeGun(e);if(!w){if(activeItem(e)&&useSlot(e))e.cd=.5;return;}
+    const s=ctx.GUNS[w.k];
     if (w.ammo <= 0) { reload(e); return; }
     w.ammo--;
     if(s.burst){
@@ -19,8 +21,8 @@ export function createCombatSystem(ctx) {
       ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1) * (crit ? CRIT_MULTIPLIER : 1), crit, slow:s.slow, own: e, col: s.col, boom: s.boom });
     }
   }
-  function startHeal(e) { if (e.meds > 0 && e.hp < 100 && !e.heal) e.heal = HEAL; }
-  function swap(e) { if (e.guns.length > 1) { e.cur ^= 1; e.rel = 0; e.cd = Math.min(Math.max(e.cd, .12), .4); } }
+  function startHeal(e) { const i=e.slots.findIndex(s=>s?.type==="med");if(i>=0&&useSlot(e,i))return;const b=e.slots.findIndex(s=>s?.type==="bandage");if(b>=0)useSlot(e,b); }
+  function swap(e,direction=1){cycleSlot(e,direction);}
   function hurt(e, d, by, crit = false) {
     if (e.hp <= 0) return;
     const displayedDamage = Math.max(0, Math.round(d));
@@ -30,7 +32,8 @@ export function createCombatSystem(ctx) {
     if (e.hp <= 0) {
       e.hp = 0; if (by) by.kills++;
       ctx.feed.unshift({ s: by ? `${by.name} → ${e.name}` : `${e.name} lost to the storm`, t: 5 }); ctx.feed.length = Math.min(ctx.feed.length, 4);
-      ctx.loot.push({ x: e.x, y: e.y, type: 'gun', gun: e.guns[e.cur] }, { x: e.x + 22, y: e.y, type: e.meds ? 'med' : 'armor' });
+      for(let i=0;i<e.slots.length;i++){const a=i*Math.PI*2/e.slots.length;dropSlot(e,i,ctx.loot,e.x+Math.cos(a)*24,e.y+Math.sin(a)*24);}
+      if(e.ammoReserve>0){ctx.loot.push({x:e.x,y:e.y,type:'ammo_box',amount:e.ammoReserve});e.ammoReserve=0;}
       for (let i = 0; i < 18; i++) ctx.fx.push({ x: e.x, y: e.y, vx: ctx.rnd(-160, 160), vy: ctx.rnd(-160, 160), t: .6, col: e.col });
       const alive = ctx.ents.filter(o => o.hp > 0);
       if (e === ctx.P) ctx.end(false, alive.length + 1); else if (alive.length === 1 && alive[0] === ctx.P) ctx.end(true, 1);

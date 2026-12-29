@@ -40,5 +40,5 @@ for(let i=1;i<=12;i++){
   }
   const kills=game.ents.reduce((n,e)=>n+e.kills,0);
   const dead=game.ents.filter(e=>!e.hp).length;
-  console.log(i,game.time.toFixed(1),first?.toFixed(1),dead,kills,dead-kills,game.ents.filter(e=>e.guns[e.cur].k==='pistol').length);
+  console.log(i,game.time.toFixed(1),first?.toFixed(1),dead,kills,dead-kills,game.ents.filter(e=>e.slots[e.cur]?.k==='pistol').length);
 }

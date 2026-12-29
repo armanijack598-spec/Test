@@ -1,3 +1,4 @@
+import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount} from "./inventory.js";
 export function createRenderer(ctx) {
   let buttons=[];
   const widths = {
@@ -161,7 +162,7 @@ export function createRenderer(ctx) {
       circ(x,side*6,5,'#192736');circ(x,side*6,3.5,'#d99a69');
     }
     g.restore();
-    gunModel(e.guns[e.cur],e.x,e.y,e.a,false);
+    const held=activeItem(e);if(isGun(held))gunModel(held,e.x,e.y,e.a,false);else if(held)drawSprite(itemSprite(held),e.x+Math.cos(e.a)*14,e.y+Math.sin(e.a)*14,23,23);
   }
   function wall(w){
     const {x,y,w:width,h}=w;
@@ -181,7 +182,7 @@ function draw(){
  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#1d4a5c';g.fillRect(0,0,W_,H_);
  const viewer=ctx.viewer||P;
  if(viewer.hp>0){cam.x=viewer.x;cam.y=viewer.y}
- const want=scale*(viewer.guns[viewer.cur].k==='sniper'?.72:1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
+ const want=scale*(activeGun(viewer)?.k==='sniper'?.72:1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
  const vw=W_/2/zoom+80,vh=H_/2/zoom+80,seen=(x,y,m=0)=>Math.abs(x-cam.x)<vw+m&&Math.abs(y-cam.y)<vh+m;
  g.save();g.translate(W_/2,H_/2);g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
  terrain(g,W);
@@ -239,16 +240,28 @@ function hud(){
  }g.lineWidth=2;g.strokeStyle='#b08cff';g.beginPath();g.arc(mx+z.x*k,my+z.y*k,z.r*k,0,TAU);g.stroke();
  if(z.to){g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(mx+z.to.x*k,my+z.to.y*k,z.to.r*k,0,TAU);g.stroke()}circ(mx+P.x*k,my+P.y*k,3.5,'#ff5a36');g.restore();
  if(Math.hypot(P.x-z.x,P.y-z.y)>z.r)text('IN THE STORM — get inside the circle',W_/2,H_*.3,14,'#ffb3a3','center');
- buttons=[];const down=id=>pressed.id===id&&time-pressed.t<.14,bw=Math.min(portrait?220:250,W_*.48),bx=(W_-bw)/2,barY=H_-17;
+ buttons=[];const down=id=>pressed.id===id&&time-pressed.t<.14,bw=Math.min(330,W_*.62),bx=(W_-bw)/2,barY=H_-17;
  rect(bx,barY,bw,10,'rgba(16,32,28,.85)');rect(bx,barY,bw*P.hp/100,10,P.hp>35?'#8ee36b':'#ff5a36');rect(bx,barY-5,bw*P.armor/100,3,'#6fb2ff',1);text(Math.ceil(P.hp),W_/2,barY-7,10,'#fff','center');
- const slotW=(bw-8)/2,sy=H_-76;
- for(let i=0;i<2;i++){const w=P.guns[i],x=bx+i*(slotW+8),on=i===P.cur,o=down('s'+i)?2:0;rect(x+o,sy+o,slotW-2*o,38-2*o,on?'rgba(16,32,28,.96)':'rgba(16,32,28,.72)',7);text(w?GUNS[w.k].n:'Empty',x+slotW/2,sy+14,11,w?GUNS[w.k].col:'#8fa396','center');if(w)text(on&&P.rel?'reloading':`${w.ammo}/${GUNS[w.k].mag}`,x+slotW/2,sy+29,10,'#f3f1e4','center');if(w)buttons.push({id:'s'+i,x,y:sy,w:slotW,h:38,act:()=>{if(P.cur!==i)swap(P)}})}
+ const gap=4,slotW=(bw-gap*4)/5,sy=H_-85;
+ for(let i=0;i<5;i++){
+   const item=P.slots[i],x=bx+i*(slotW+gap),on=i===P.cur;
+   rect(x,sy,slotW,44,on?'#315a4d':'#10201cdd',6);
+   if(item){
+     const color=isGun(item)?GUNS[item.k].col:'#a1d6b7';
+     rect(x+2,sy+41,slotW-4,3,color,1);
+     drawSprite(itemSprite(item),x+slotW/2,sy+21,Math.min(40,slotW-5),Math.min(34,slotW-5));
+     text(isGun(item)?(on&&P.rel?'…':String(item.ammo)):'×'+item.count,x+slotW-4,sy+35,10,'#f3f1e4','right');
+   }
+   text(String(i+1),x+5,sy+7,9,on?'#fff0b0':'#a1b4aa');
+   if(item)buttons.push({id:'s'+i,x,y:sy,w:slotW,h:44,act:()=>ctx.selectItem(P,i)});
+ }
+
  const btn=(id,x,y,rad,label,sub,act,ring=0)=>{x=Math.max(rad+4,Math.min(W_-rad-4,x));y=Math.max(rad+4,Math.min(H_-rad-4,y));buttons.push({id,x:x-rad,y:y-rad,w:rad*2,h:rad*2,act});circ(x,y,down(id)?rad*.94:rad,'rgba(16,32,28,.88)');if(ring){g.strokeStyle='#8ee36b';g.lineWidth=4;g.beginPath();g.arc(x,y,rad-2,-TAU/4,-TAU/4+TAU*ring);g.stroke()}text(label,x,y-6,12,'#f3f1e4','center');if(sub)text(sub,x,y+9,9,'#b9c9bd','center')};
- const right=W_-48,base=H_-106,rad=short?25:30;btn('fire',right,base,short?34:40,'FIRE','',null);
- btn('heal',right,base-(short?68:78),rad,P.heal?'Heal…':'Heal',`×${P.meds}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
+ const right=W_-48,base=H_-132,rad=short?25:30;btn('fire',right,base,short?34:40,isGun(activeItem(P))?'FIRE':'USE','',null);
+ btn('heal',right,base-(short?68:78),rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
  btn('rel',right,base-(short?136:156),rad,'Reload','',()=>reload(P));
  btn('aim',right-(portrait?70:short?82:92),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
- const c=nearbyChest(P),l=nearGun(P);if(c)btn('openChest',right-(portrait?0:short?82:92),base-(short?72:82),rad,'OPEN',c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)));else if(l)btn('take',right-(portrait?0:short?82:92),base-(short?72:82),rad,'Take',GUNS[l.gun.k].n,()=>{const n=nearGun(P);if(n)takeGun(P,n)});
+ const c=nearbyChest(P),l=nearGun(P);if(c)btn('openChest',right-(portrait?0:short?82:92),base-(short?72:82),rad,'OPEN',c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)));else if(l)btn('take',right-(portrait?0:short?82:92),base-(short?72:82),rad,'Take',l.type==='ammo_box'?'Ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
   return { draw, get buttons(){return buttons;} };

@@ -10,6 +10,11 @@ This project is the original Last Circle game, retaining its original canvas pre
 - Match results show placement, duration and eliminations; eliminated players can watch remaining contestants and cycle between them.
 - Toggle brief interface, chest, and zone sound cues in the lobby.
 
+## Inventory and loot
+- Five shared item slots; consumables stack and are explicitly used. Open inventory with I or its button, tap to inspect, drag or choose a destination slot to rearrange, and drop or equip as needed.
+- A shared finite ammo reserve is separate from the five item slots (36 starting rounds, 360 maximum). Reloads transfer only available stock into the selected item's magazine. Ammo boxes add reserve rather than filling magazines.
+- Every chest awards a consumable and ammo alongside its gun loot; floor consumables and ammo boxes are less common. The inspection panel displays actual item stats and scripted effects.
+
 ## Project layout
 
 - `index.html` — page shell and game mount points.
