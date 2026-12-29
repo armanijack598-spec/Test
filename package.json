@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check js/game.js && node --check js/config.js && node --check js/math.js && node --check js/systems/bots.js && node --check js/systems/canvas.js && node --check js/systems/combat.js && node --check js/systems/input.js && node --check js/systems/inventory.js && node --check js/systems/lifecycle.js && node --check js/systems/loot.js && node --check js/systems/match.js && node --check js/systems/player.js && node --check js/systems/render.js && node --check js/systems/simulation.js && node --check js/systems/world.js && node --check js/systems/zone.js && node --check js/systems/inventory-ui.js",
-    "test": "npm run check && node scripts/smoke-test.mjs && node scripts/inventory-test.mjs"
+    "check": "node --check js/game.js && node --check js/config.js && node --check js/math.js && node --check js/systems/bots.js && node --check js/systems/canvas.js && node --check js/systems/combat.js && node --check js/systems/input.js && node --check js/systems/inventory.js && node --check js/systems/lifecycle.js && node --check js/systems/loot.js && node --check js/systems/match.js && node --check js/systems/player.js && node --check js/systems/render.js && node --check js/systems/simulation.js && node --check js/systems/world.js && node --check js/systems/zone.js && node --check js/systems/inventory-ui.js && node --check js/systems/sprites.js",
+    "test": "npm run check && node scripts/smoke-test.mjs && node scripts/inventory-test.mjs && node scripts/sprite-test.mjs"
   }
 }

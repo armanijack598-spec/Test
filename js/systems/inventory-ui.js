@@ -1,3 +1,4 @@
+import { spritePath } from './sprites.js';
 import { GUNS } from '../config.js';
 import { SLOT_COUNT, AMMO_LIMIT, SUPPLY_INFO, isGun, itemName, itemSprite, canUse } from './inventory.js';
 
@@ -8,7 +9,7 @@ export function createInventoryUI(ctx){
   const slots=get('inventory-slots'),details=get('inventory-details'),reserve=get('inventory-ammo'),move=get('inventory-move'),equip=get('inventory-equip'),use=get('inventory-use'),drop=get('inventory-drop');
   let open=false,selected=0,moving=null,signature='',drag=-1;
   function imageFor(item){
-    const img=document.createElement('img');img.src='./assets/sprites/'+itemSprite(item)+'.png';img.alt='';img.draggable=false;
+    const img=document.createElement('img');img.src=spritePath(itemSprite(item));img.alt='';img.draggable=false;
     return img;
   }
   function pick(i){

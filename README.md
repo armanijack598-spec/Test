@@ -15,6 +15,12 @@ This project is the original Last Circle game, retaining its original canvas pre
 - A shared finite ammo reserve is separate from the five item slots (36 starting rounds, 360 maximum). Reloads transfer only available stock into the selected item's magazine. Ammo boxes add reserve rather than filling magazines.
 - Every chest awards a consumable and ammo alongside its gun loot; floor consumables and ammo boxes are less common. The inspection panel displays actual item stats and scripted effects.
 
+## Art pipeline
+- Original illustrated assets generated for Last Circle; individual 192 × 192 transparent sprites and compact repeating ground/floor textures.
+- `js/systems/sprites.js` is the single mapping and preload manifest. Standard rarity variants reuse their base sprite; exotic items have separate artwork.
+- Props, stockade floors, and the explorer use the new artwork without altering arena collision or match rules. The explorer uses a procedural gait and idle sway.
+- `scripts/sprite-test.mjs` validates every registered file, all weapon/supply mappings, unique content, sprite bounds, transparent edges and visible pixels.
+
 ## Project layout
 
 - `index.html` — page shell and game mount points.

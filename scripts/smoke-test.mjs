@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 const noop = () => {};
 const globalEvents = new Map();
 const canvasEvents = new Map();
-const canvasContext = new Proxy({}, { get: (obj, key) => obj[key] ?? noop, set: (obj, key, value) => (obj[key] = value, true) });
+const drawnSprites=[];
+const patterns=[];
+globalThis.Image=class{complete=true;naturalWidth=192;src='';};
+const canvasContext = new Proxy({drawImage:img=>drawnSprites.push(img.src),createPattern:img=>{patterns.push(img.src);return {}; }}, { get: (obj, key) => obj[key] ?? noop, set: (obj, key, value) => (obj[key] = value, true) });
 const canvas = {
   clientWidth: 900, clientHeight: 700, width: 0, height: 0,
   getContext: () => canvasContext,
@@ -35,6 +38,10 @@ window.__lc.start();
 assert.equal(game.state, 'play');
 assert.equal(game.ents.length, 30);
 assert.doesNotThrow(() => window.__lc.draw(), 'first gameplay frame must render after match start');
+assert.ok(drawnSprites.some(src=>src?.includes('explorer.png')),'new explorer sprite must actually render');
+assert.ok(drawnSprites.some(src=>src?.includes('pistol.png')),'equipped item sprite must actually render');
+assert.ok(patterns.some(src=>src?.includes('terrain.png')),'new terrain pattern must be loaded');
+assert.ok(game.bushes.some(b=>b.kind==='tree'),'environmental tree variants must spawn');
 for (let i = 0; i < 180; i++) {
   window.__lc.step(1 / 60);
   if (i % 30 === 0) assert.doesNotThrow(() => window.__lc.draw(), `gameplay frame ${i} must render`);

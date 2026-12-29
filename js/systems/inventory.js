@@ -1,4 +1,5 @@
 import { GUNS } from '../config.js';
+import { weaponSprite } from './sprites.js';
 
 export const SLOT_COUNT=5, AMMO_LIMIT=360, START_AMMO=36;
 export const SUPPLY_INFO={
@@ -16,7 +17,7 @@ export const activeGun=e=>isGun(activeItem(e))?activeItem(e):null;
 export const gunItems=e=>e.slots.filter(isGun);
 export const supplyCount=(e,type)=>e.slots.reduce((n,s)=>n+(s?.type===type?s.count:0),0);
 export const itemName=item=>isGun(item)?GUNS[item.k].n:SUPPLY_INFO[item?.type]?.name||'Empty';
-export const itemSprite=item=>isGun(item)?GUNS[item.k].model||item.k:SUPPLY_INFO[item?.type]?.sprite;
+export const itemSprite=item=>isGun(item)?weaponSprite(item.k):SUPPLY_INFO[item?.type]?.sprite;
 export const makeLoadout=(weapon,med=false)=>({slots:[weapon,med?{type:'med',count:1}:null,null,null,null],ammoReserve:START_AMMO,cur:0});
 export function cancelReload(e){e.rel=0;e.reloadItem=null;e.burstGun=null;e.remaining=0;}
 export function selectSlot(e,index){

@@ -25,14 +25,14 @@ export function createMatchSystem(ctx) {
       const y = clustered ? district.y * ctx.W + ctx.rnd(-620, 620) - h/2 : ctx.rnd(100, ctx.W - 340);
       if (ctx.walls.some(o => x < o.x + o.w + 70 && x + w + 70 > o.x && y < o.y + o.h + 70 && y + h + 70 > o.y)) continue;
       const d = 70, a = (w - d) / 2; made++;
-      ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a"});
+      ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a",floor:district.id==="yards"||district.id==="relay"?"stone_floor":"wood_floor"});
       [{x,y,w:a,h:t},{x:x+w-a,y,w:a,h:t},{x,y:y+h-t,w:a,h:t},{x:x+w-a,y:y+h-t,w:a,h:t},{x,y:y+t,w:t,h:h-2*t},{x:x+w-t,y:y+t,w:t,h:h-2*t}].forEach(ctx.addWall);
       const p={x:x+ctx.rnd(45,w-45),y:y+ctx.rnd(45,h-45)};
       if(Math.random()<.65)ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
       if(Math.random()<.18)ctx.loot.push({x:x+w/2,y:y+h/2,type:rollSupply(),count:1});
     }
-    for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1 }); }
-    for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52) });
+    for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1, kind:i%4===0?"rock":"crate" }); }
+    for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52), kind:i%4===0?"tree":"bush" });
     // Consumables and ammo are primarily chest rewards. Only a small subset spawns loose.
     for(let i=0;i<60;i++)ctx.loot.push({...ctx.freeSpot(),type:'gun',gun:ctx.gun(ctx.pickGun())});
     for(let i=0;i<12;i++)ctx.loot.push({...ctx.freeSpot(),type:rollSupply(),count:1});

@@ -1,31 +1,33 @@
+import { WEAPON_WIDTHS, SPRITE_IDS, weaponSprite, spritePath } from './sprites.js';
 import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount} from "./inventory.js";
 export function createRenderer(ctx) {
   let buttons=[];
-  const widths = {
-    burst:41,dmr:43,double_barrel:38,heavy_pistol:36,minigun:43,crossbow:40,
-    solar_cannon:41,frostbite:42,void_reaper:40,thunderstrike:44,dragon_breath:40,
-    pistol:34, revolver:36, smg:38, rifle:41, shotgun:42, auto:40,
-    lmg:42, sniper:44, rocket:41, pulse:38, arc:40, arc_exotic:40
-  };
-  const sprites = new Map();
-  if(typeof Image !== 'undefined'){
-    for(const id of [...Object.keys(widths),'med','armor','grenade','bandage','shield_small','shield_large','repair','adrenaline','ammo_box','commonChest','rareChest','crate','bush']){
-      const image=new Image();
-      image.src='./assets/sprites/'+id+'.png';
-      sprites.set(id,image);
+  const widths=WEAPON_WIDTHS;
+  const sprites=new Map(),patterns=new Map();
+  if(typeof Image!=='undefined'){
+    for(const id of SPRITE_IDS){
+      const image=new Image();image.src=spritePath(id);sprites.set(id,image);
     }
+  }
+  function pattern(kind){
+    if(patterns.has(kind))return patterns.get(kind);
+    const img=sprites.get(kind);
+    if(img?.complete&&img.naturalWidth&&ctx.g.createPattern){
+      const p=ctx.g.createPattern(img,'repeat');if(p){patterns.set(kind,p);return p;}
+    }
+    return null;
   }
   function drawSprite(kind,x,y,w,h){
     const g=ctx.g,image=sprites.get(kind);
     if(image?.complete && image.naturalWidth){
-      const size=kind==='bush'?w:Math.min(w,h);
+      const size=['bush','tree'].includes(kind)?w:Math.min(w,h);
       g.save();
       if(kind==='rareChest'){g.shadowColor='#ffbc36';g.shadowBlur=12}
       g.drawImage(image,x-size/2,y-size/2,size,size);
       g.restore();
       return;
     }
-    if(kind==='crate'){
+    if(kind==='crate'||kind==='rock'){
       g.save();g.translate(x,y);
       g.fillStyle='#76502f';g.strokeStyle='#392719';g.lineWidth=4;
       g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);
@@ -41,7 +43,7 @@ export function createRenderer(ctx) {
       g.beginPath();g.moveTo(-w/2+5,-h/2+5);g.lineTo(w/2-5,h/2-5);g.moveTo(w/2-5,-h/2+5);g.lineTo(-w/2+5,h/2-5);g.stroke();
       g.restore();return;
     }
-    if(kind==='bush'){
+    if(kind==='bush'||kind==='tree'){
       g.save();g.translate(x,y);
       g.fillStyle='rgba(25,55,29,.28)';g.beginPath();g.ellipse(3,h*.12,w*.52,h*.38,0,0,Math.PI*2);g.fill();
       for(let i=0;i<15;i++){
@@ -59,13 +61,13 @@ export function createRenderer(ctx) {
   }
   function gunModel(gun,x,y,angle=0,ground=false){
     const raw=gun.k||gun.model||'pistol';
-    const key=widths[raw]?raw:ctx.GUNS[raw]?.model||'pistol';
-    const image=sprites.get(key),g=ctx.g,w=widths[key];
+    const key=weaponSprite(raw);
+    const image=sprites.get(key),g=ctx.g,w=widths[key]||36;
     g.save();g.translate(x,y);g.rotate(angle);
     if(ground)g.scale(1.1,1.1);
     else g.translate(key==='pistol'?14:11,0);
     if(image?.complete && image.naturalWidth){
-      g.drawImage(image,-w/2,-w/4,w,w/2);
+      g.drawImage(image,-w/2,-w/2,w,w);
     }else{
       g.fillStyle='#242535';g.fillRect(-w*.35,-4,w*.75,7);
       g.fillStyle='#abbaca';g.fillRect(-w*.35,-4,w*.75,2);
@@ -101,6 +103,7 @@ export function createRenderer(ctx) {
   // Bake the grass once. A separate seed keeps decoration out of match RNG.
   let meadow;
   function terrain(g,size){
+    const art=pattern('terrain');if(art){g.fillStyle=art;g.fillRect(0,0,size,size);return;}
     if(meadow===undefined){
       meadow=null;
       const tile=globalThis.document?.createElement?.('canvas');
@@ -149,6 +152,14 @@ export function createRenderer(ctx) {
     if(e.chill>0||e.boost>0)circ(e.x,e.y,r+4,e.chill>0?'#83e9ff':'#ffe765');
     circ(e.x+3,e.y+5,r+1,'#142d3059');
     g.save();g.translate(e.x,e.y);g.rotate(e.a);
+    const body=sprites.get('explorer');
+    if(body?.complete&&body.naturalWidth){
+      circ(0,0,r+1.5,player?'#f1d484aa':e.col);
+      circ(0,0,r-1,'#23352f');
+      const sway=moving?Math.sin(ctx.time*15+e.x*.03):Math.sin(ctx.time*3)*.18;
+      g.save();g.translate(sway*1.6,Math.abs(sway)*-.6);g.rotate(sway*.045);
+      const size=r*2.75;g.drawImage(body,-size/2,-size/2,size,size);g.restore();
+    }else{
     rect(-12+stride,-12,11,6,'#24303a',3);
     rect(-12-stride,6,11,6,'#24303a',3);
     circ(0,0,r,e.col);g.strokeStyle=player?'#fff9df':'#16292d';g.lineWidth=2.5;g.stroke();
@@ -161,13 +172,14 @@ export function createRenderer(ctx) {
       const x=side===1?10:16;
       circ(x,side*6,5,'#192736');circ(x,side*6,3.5,'#d99a69');
     }
+    }
     g.restore();
     const held=activeItem(e);if(isGun(held))gunModel(held,e.x,e.y,e.a,false);else if(held)drawSprite(itemSprite(held),e.x+Math.cos(e.a)*14,e.y+Math.sin(e.a)*14,23,23);
   }
   function wall(w){
     const {x,y,w:width,h}=w;
     rect(x+4,y+6,width,h,'#1d322e55',3);
-    if(w.crate){drawSprite('crate',x+width/2,y+h/2,width,h);return}
+    if(w.crate){drawSprite(w.kind||'crate',x+width/2,y+h/2,width,h);return}
     rect(x,y,width,h,'#273540',2);
     rect(x+2,y+2,width-4,h-5,'#84919a',2);
     rect(x+2,y+2,width-4,2,'#c7d0ce',1);
@@ -197,6 +209,8 @@ function draw(){
    if(!seen(b.x,b.y,300))continue;
    rect(b.x,b.y,b.w,b.h,'#253a3066',3);
    rect(b.x+9,b.y+9,b.w-18,b.h-18,b.color,2);
+   const floor=pattern(b.floor||'wood_floor');
+   if(floor){g.save();g.globalAlpha=.85;g.fillStyle=floor;g.fillRect(b.x+9,b.y+9,b.w-18,b.h-18);g.restore();continue;}
    g.save();g.globalAlpha=.18;
    for(let y=b.y+30;y<b.y+b.h-12;y+=30)rect(b.x+10,y,b.w-20,1,'#101d20',0);
    g.restore();
@@ -218,7 +232,7 @@ function draw(){
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
  for(const b of shots)bulletModel(b);
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else circ(f.x,f.y,4,f.col)}
- for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,viewer)<b.r?.58:1;g.save();g.globalAlpha=a;drawSprite('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
+ for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,viewer)<b.r?.58:1;g.save();g.globalAlpha=a;drawSprite(b.kind||'bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
  for(const w of walls)if(seen(w.x,w.y,260))wall(w);
  g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(cam.x-3000,cam.y-3000,6000,6000);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill();
  g.strokeStyle='#c9b3ff';g.lineWidth=5;g.beginPath();g.arc(zone.x,zone.y,zone.r,0,TAU);g.stroke();
