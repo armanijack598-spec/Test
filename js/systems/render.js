@@ -1,26 +1,34 @@
 export function createRenderer(ctx) {
   let buttons=[];
-  // Revert to the original sprite sheet and its original 256x160 atlas cells.
   const spriteAtlas = typeof Image !== 'undefined' ? new Image() : null;
   if (spriteAtlas) spriteAtlas.src = './assets/last-circle-sprites.png';
-  const weaponCells = {
-    pistol:[0,0],revolver:[1,0],smg:[1,1],rifle:[2,0],
-    rifle_legendary:[3,0],shotgun:[2,1],rocket:[0,1],auto:[3,1],
-    sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]
+  // Tight source bounds in the original 1024 x 768 artwork.
+  // Weapon entries also specify display width and barrel angle correction.
+  const weapons = {
+    revolver:[316,23,132,125,26,.37],
+    rifle:[507,14,219,126,38,.33],
+    smg:[287,188,198,106,31,.28],
+    auto:[780,197,207,102,36,.25],
+    sniper:[37,370,222,96,42,.17],
+    lmg:[301,373,199,102,39,.06],
+    pulse:[553,348,211,106,35,.29]
   };
   const itemCells = {
-    commonChest:[256,480,160],rareChest:[512,480,160],
-    med:[256,640,128],armor:[512,640,128],grenade:[768,640,128]
+    commonChest:[282,508,127,97], rareChest:[430,508,128,97],
+    med:[291,646,119,96], armor:[441,633,114,124], grenade:[578,647,91,100]
   };
   function drawAtlasItem(kind,x,y,w,h){
     const p=itemCells[kind];
+    const g=ctx.g;
     if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p){
-      ctx.g.drawImage(spriteAtlas,p[0],p[1],256,p[2],x-w/2,y-h/2,w,h);
+      const scale=Math.min(w/p[2],h/p[3]);
+      w=p[2]*scale;h=p[3]*scale;
+      g.save();
+      if(kind==='rareChest'){g.shadowColor='#ffbc36';g.shadowBlur=12}
+      g.drawImage(spriteAtlas,...p,x-w/2,y-h/2,w,h);
+      g.restore();
       return;
     }
-    // The original 4x3 sheet has no dedicated crate or bush tiles.
-    // Draw those two world props procedurally instead of sampling unrelated atlas cells.
-    const g=ctx.g;
     if(kind==='crate'){
       g.save();g.translate(x,y);
       g.fillStyle='#76502f';g.strokeStyle='#392719';g.lineWidth=4;
@@ -38,18 +46,62 @@ export function createRenderer(ctx) {
       g.restore();
     }
   }
+  // Draw missing silhouettes in local coordinates with the muzzle facing right.
+  function customWeapon(g,key,exotic){
+    const dark='#201e30',steel='#58576c',light='#c6cede',wood='#ba6538';
+    function part(x,y,w,h,color,r=1){
+      g.beginPath();g.roundRect(x,y,w,h,r);
+      g.lineWidth=1.4;g.strokeStyle=dark;g.stroke();g.fillStyle=color;g.fill();
+    }
+    function stripe(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
+    if(key==='pistol'){
+      part(-10,-1,7,11,steel,2);part(-5,0,7,5,dark);
+      part(-10,-6,21,7,steel);stripe(-9,-5,19,2,light);
+      stripe(-9,2,5,1,light);stripe(-9,5,5,1,dark);
+      stripe(8,-7,2,2,dark);stripe(9,-5,2,4,dark);
+      for(let i=-8;i<-3;i+=2)stripe(i,-3,1,3,dark);
+    }else if(key==='shotgun'){
+      part(-20,-2,11,8,wood,2);part(-11,-3,10,6,steel);
+      part(-2,-4,22,4,steel);stripe(0,-4,19,1,light);
+      stripe(-20,-2,2,8,dark);stripe(-17,-1,5,1,'#edab67');
+      stripe(-9,-2,7,1,light);stripe(-7,3,3,3,dark);
+      stripe(17,-5,2,2,dark);
+      part(0,0,16,3,dark);part(2,-1,10,6,wood,2);
+      for(let i=4;i<12;i+=3)stripe(i,0,1,4,'#72371e');
+    }else if(key==='rocket'){
+      part(-7,2,5,8,steel);part(1,-9,6,5,steel);
+      part(-17,-5,32,11,'#738452',3);stripe(-14,-4,26,2,'#bfce83');
+      part(-19,-7,5,15,steel);part(12,-7,6,15,steel);
+      stripe(-18,-6,3,2,light);stripe(13,-6,4,2,light);
+      stripe(-11,-5,2,11,dark);stripe(2,-8,4,2,'#ff853b');
+      for(let i=-7;i<4;i+=3)stripe(i,0,2,3,'#435234');
+      stripe(7,-5,3,11,'#ff853b');
+    }else{
+      const glow=exotic?'#ff77de':'#ae93ff';
+      part(-17,-3,11,7,steel);part(-7,3,5,8,steel);
+      part(-10,-7,17,15,steel,6);
+      for(const y of [-8,4]){
+        part(3,y,15,4,steel);stripe(9,y+1,8,2,glow);
+      }
+      g.shadowBlur=6;g.shadowColor=glow;
+      part(-6,-4,10,9,glow,5);stripe(-4,-2,4,3,'white');
+      stripe(6,-1,8,2,glow);
+    }
+  }
   function gunModel(gun,x,y,angle=0,ground=false){
-    const rawKey=gun.k||gun.model||'pistol',defs=ctx.GUNS||{};
-    // Every rarity variant must resolve through its base weapon model.
-    // In particular, rifle_legendary is a rifle rarity variant, not a separate atlas cell.
-    const key=defs[rawKey]?.model||rawKey;
-    const cell=weaponCells[key]||weaponCells[defs[key]?.model]||weaponCells.pistol;
-    const g=ctx.g;
-    if(!g||!spriteAtlas?.complete||!spriteAtlas.naturalWidth)return;
-    // Held weapons should stay close to the character's body scale, not dominate it.
-    const width=ground?42:40,height=ground?27:25;
+    const raw=gun.k||gun.model||'pistol';
+    const key=ctx.GUNS[raw]?.model||raw;
+    const frame=weapons[key],g=ctx.g;
     g.save();g.translate(x,y);g.rotate(angle);
-    g.drawImage(spriteAtlas,cell[0]*256,cell[1]*160,256,160,-width/2,-height/2,width,height);
+    if(ground)g.scale(1.1,1.1);
+    else g.translate(7,0);
+    if(frame&&spriteAtlas?.complete&&spriteAtlas.naturalWidth){
+      const [sx,sy,sw,sh,w,tilt]=frame,h=w*sh/sw;
+      g.rotate(tilt);
+      g.drawImage(spriteAtlas,sx,sy,sw,sh,-w/2,-h/2,w,h);
+    }else{
+      customWeapon(g,frame?'pistol':key,raw==='arc_exotic');
+    }
     g.restore();
   }
   function chestModel(chest){
@@ -92,7 +144,7 @@ function draw(){
   if(!seen(l.x,l.y))continue;
   circ(l.x,l.y,15,'rgba(0,0,0,.25)');
   if(l.type==='chest'){chestModel(l)}
-  else if(l.type==='gun'){circ(l.x,l.y,12,GUNS[l.gun.k].col);gunModel(l.gun,l.x,l.y,-.18,true)}
+  else if(l.type==='gun'){rect(l.x-11,l.y+13,22,3,GUNS[l.gun.k].col,1);gunModel(l.gun,l.x,l.y,-.18,true)}
   else if(l.type==='med'){itemModel('med',l.x,l.y)}
   else if(l.type==='armor'){itemModel('armor',l.x,l.y)}
   else if(l.type==='grenade'){itemModel('grenade',l.x,l.y)}
