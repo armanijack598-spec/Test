@@ -30,9 +30,9 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      if (!it.gun && it.type!=='med' && it.type!=='armor') continue;
+      if (!it.gun && !['med','armor','bandage','shield_small','shield_large','repair'].includes(it.type)) continue;
       const d = ctx.dist(e, it);
-      const want = it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
+      const want = it.type === 'bandage' ? e.hp <= 65 : it.type === 'shield_small' ? e.armor <= 35 : it.type === 'shield_large' ? e.armor <= 85 : it.type === 'repair' ? e.armor > 0 && e.armor <= 85 : it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
       if (want && d < ld) { l = it; ld = d; }
     }
     if (l) e.goal = { x: l.x, y: l.y };
