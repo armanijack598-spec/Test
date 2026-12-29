@@ -22,7 +22,7 @@ export function createMatchSystem(ctx) {
       ctx.loot.push(r < .55 ? { ...p, type: 'gun', gun: ctx.gun(ctx.pickGun()) } : { ...p, type: r < .78 ? 'med' : 'armor' });
     }
     // Chests replace most loose weapon spawns and remain the primary weapon source.
-    for (let i = ctx.loot.length - 1; i >= 0; i--) if (ctx.loot[i].type === 'gun' && Math.random() < .90) ctx.loot.splice(i, 1);
+    for (let i = ctx.loot.length - 1; i >= 0; i--) if (ctx.loot[i].type === 'gun' && Math.random() < .70) ctx.loot.splice(i, 1);
     ctx.addChests();
     for(const type of Object.keys(SUPPLIES)){
       for(let i=0;i<5;i++)ctx.loot.push({...ctx.freeSpot(),type});
