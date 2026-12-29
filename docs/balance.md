@@ -1,0 +1,89 @@
+# Last Circle playtest log
+
+## First expansion
+
+**Priority 1 — Bots rarely upgrade.** At the end of the sampled windows, 311/360 participants in the previous build and 313/360 in the expanded build had the base pistol active. These counts include dead characters. Bots ignore chests, and match generation removes 90% of floor weapons. A bot can also keep chasing a dropped starter pistol it cannot auto-equip. Test regular chest access and ignoring redundant weapons before judging weapon popularity from bot eliminations.
+
+**Priority 1 — Legendary Sniper one-shot threshold.** A normal hit does 108 damage. All 300 stationary trials ended on the first shot. Check armored targets and moving opponents before changing damage. The exact ID checks in player aiming and camera code also exclude rarity variants from the base sniper's extra range and zoom.
+
+**Priority 2 — Close-range role.** At 80 units the Double Barrel took 2.57 seconds versus 0.97 for the pump. Its pellet spread often forces a reload. Test tighter spread at 40–100 units first. Crossbow also has a long wait because automatic reload starts after cooldown.
+
+**Priority 2 — Exotic value depends on distance.** Exotic Arc Caster beats Legendary Rifle by 0.02 seconds at 240 but trails by 0.59 seconds at 420. The single-target test omits splash value, cover and slowing effects. Check group encounters and splash through walls. Test the new Frostbite slow against moving players.
+
+**Watch supply consumption.** Ammo boxes refill partially spent magazines immediately, even if only one round is missing. Armor supplies can also be consumed for minimal benefit. Check whether proximity pickup wastes too much loot.
+
+## What changed
+
+Regular drops use relative weights including the six new standard weapons. The special chest rolls one of six exotics uniformly and still drops a Legendary Pulse Blaster. Each new supply gets five world spawns. Bandages restore 20 HP up to 75. Small shields add 25 armor up to 50, large shields add 75 up to 100, and repairs add 40 to existing armor. Adrenaline grants 20% movement speed for six seconds. Frostbite slows by 25% for 0.7 seconds. Ammo boxes refill both slots. Supplies apply on contact when eligible.
+
+## Range trials
+
+Run `node scripts/range-test.mjs`. Each cell gives median time to eliminate in seconds (lower middle trial) and percentage eliminated within six seconds. A dash means fewer than half succeeded. There were 100 seeded trials per cell at 60 Hz, with the actual combat and simulation systems, continuous player fire, perfect center aim, a stationary 100 HP target, no armor, no obstacles and no return fire. These are benchmarks, not player win rates.
+
+| Weapon | 80 units | 240 units | 420 units |
+|---|---:|---:|---:|
+| Pistol | 2.65 (100%) | 2.85 (100%) | 3.82 (95%) |
+| SMG | 1.10 (100%) | 2.38 (100%) | 5.82 (55%) |
+| Shotgun | 0.97 (100%) | — (17%) | — (0%) |
+| Rifle | 0.93 (100%) | 1.08 (100%) | 1.25 (100%) |
+| Revolver | 1.22 (100%) | 1.38 (100%) | 1.58 (100%) |
+| Auto shotgun | 1.10 (100%) | 5.63 (71%) | — (0%) |
+| LMG | 0.88 (100%) | 1.30 (100%) | 2.45 (100%) |
+| Sniper | 1.30 (100%) | 1.38 (100%) | 1.50 (100%) |
+| Rocket | 1.23 (100%) | 1.53 (100%) | 1.88 (100%) |
+| Pulse Blaster | 1.07 (100%) | 1.20 (100%) | 1.35 (100%) |
+| Arc Caster | 1.57 (100%) | 2.50 (96%) | 4.23 (64%) |
+| Burst Rifle | 1.33 (100%) | 1.47 (100%) | 1.65 (100%) |
+| Marksman Rifle | 1.02 (100%) | 1.13 (100%) | 1.25 (100%) |
+| Double Barrel | 2.57 (100%) | — (1%) | — (0%) |
+| Heavy Pistol | 1.32 (100%) | 1.48 (100%) | 1.68 (100%) |
+| Minigun | 1.00 (100%) | 2.78 (100%) | 4.50 (89%) |
+| Crossbow | 2.03 (100%) | 2.23 (100%) | 2.47 (100%) |
+| Solar Cannon | 1.08 (100%) | 1.32 (100%) | 1.58 (100%) |
+| Frostbite | 0.90 (100%) | 1.03 (100%) | 1.18 (100%) |
+| Void Reaper | 0.72 (100%) | 0.88 (100%) | 1.30 (100%) |
+| Thunderstrike | 1.00 (100%) | 1.10 (100%) | 1.20 (100%) |
+| Dragon's Breath | 0.83 (100%) | 3.22 (93%) | — (0%) |
+| Exotic Arc Caster | 0.65 (100%) | 0.85 (100%) | 1.62 (100%) |
+| Rifle · Legendary | 0.72 (100%) | 0.87 (100%) | 1.03 (100%) |
+| Sniper · Legendary | 0.05 (100%) | 0.13 (100%) | 0.25 (100%) |
+
+## Bot sample
+
+Run `node scripts/playtest.mjs`. For the baseline use the same script with game code at 8dd8d65. Each seed starts 30 characters at 30 Hz with the player slot controlled by AI. The player slot retains its starting medkit. Stop at player-slot elimination, victory or 120 seconds. These are short opening samples, not full matches. New loot changes the random sequence, so the same seeds do not guarantee identical starting positions. The difference of two pistol users is too small to infer a trend. No storm deaths occurred in either sample.
+
+Columns give seed, elapsed seconds, first elimination time, deaths, credited kills, uncredited deaths and final active base pistols.
+
+### Baseline
+
+```text
+1 120.0 14.3 19 19 0 28
+2 32.7 10.0 12 12 0 29
+3 120.0 9.1 21 21 0 24
+4 120.0 9.6 21 21 0 24
+5 17.9 9.8 6 6 0 28
+6 96.3 8.1 21 21 0 23
+7 24.2 11.6 10 10 0 25
+8 120.0 7.9 23 23 0 25
+9 35.2 10.2 12 12 0 27
+10 38.4 8.9 15 15 0 24
+11 34.4 9.6 12 12 0 27
+12 27.2 11.0 14 14 0 27
+```
+
+### Expanded
+
+```text
+1 21.5 11.4 9 9 0 30
+2 36.8 13.2 10 10 0 27
+3 43.9 8.5 15 15 0 28
+4 66.0 8.4 17 17 0 27
+5 120.0 11.8 22 22 0 24
+6 120.0 9.6 23 23 0 26
+7 120.0 8.9 25 25 0 20
+8 120.0 10.1 20 20 0 25
+9 71.1 13.0 20 20 0 28
+10 37.7 10.2 19 19 0 24
+11 15.6 6.9 3 3 0 29
+12 24.7 13.0 10 10 0 25
+```

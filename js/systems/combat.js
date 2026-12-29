@@ -1,15 +1,22 @@
 export function createCombatSystem(ctx) {
   const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
   function reload(e) { const w = e.guns[e.cur]; if (!e.rel && w.ammo < ctx.GUNS[w.k].mag) e.rel = ctx.GUNS[w.k].rel; }
-  function fire(e) {
+  function fire(e, followUp=false) {
     const w = e.guns[e.cur], s = ctx.GUNS[w.k];
     if (e.cd > 0 || e.rel > 0) return;
     if (w.ammo <= 0) { reload(e); return; }
-    e.cd = s.rate; w.ammo--; e.seen = 1;
+    w.ammo--;
+    if(s.burst){
+      e.remaining=followUp?e.remaining-1:s.burst-1;
+      if(!w.ammo)e.remaining=0;
+      e.burstGun=e.remaining?w:null;
+    }
+    e.cd = e.burstGun === w ? .085 : s.rate;
+    e.seen = 1;
     for (let i = 0; i < s.pel; i++) {
       const a = e.a + ctx.rnd(-s.spread, s.spread), v = s.spd * ctx.rnd(.92, 1.08);
       const crit = ctx.rnd(0, 1) < (s.critChance ?? .08);
-      ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1) * (crit ? CRIT_MULTIPLIER : 1), crit, own: e, col: s.col, boom: s.boom });
+      ctx.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: s.life, dmg: s.dmg * (e.bot ? .7 : 1) * (crit ? CRIT_MULTIPLIER : 1), crit, slow:s.slow, own: e, col: s.col, boom: s.boom });
     }
   }
   function startHeal(e) { if (e.meds > 0 && e.hp < 100 && !e.heal) e.heal = HEAL; }
@@ -35,3 +42,4 @@ export function createCombatSystem(ctx) {
   }
   return { HEAL, reload, fire, startHeal, swap, hurt, explode };
 }
+

@@ -1,3 +1,4 @@
+import { SUPPLIES } from '../config.js';
 export function createSpawnMenu(ctx) {
   if(!ctx.wrap||typeof document.createElement!=="function")return{toggle(){},close(){},items:[]};
   const trigger=document.createElement("button");
@@ -13,6 +14,7 @@ export function createSpawnMenu(ctx) {
   const gunItems=Object.keys(ctx.GUNS).map(id=>({label:ctx.GUNS[id].n,id,category:"Weapons",run:()=>ctx.spawnGun(id)}));
   const items=[
     ...gunItems,
+    ...Object.entries(SUPPLIES).map(([id,label])=>({label,category:"Loot",run:()=>ctx.spawnLoot(id)})),
     {label:"Regular Chest",category:"Chests",run:()=>ctx.spawnChest(false)},
     {label:"Rare / Special Chest",category:"Chests",run:()=>ctx.spawnChest(true)},
     {label:"Medkit",category:"Loot",run:()=>ctx.spawnLoot("med")},
@@ -39,3 +41,4 @@ export function createSpawnMenu(ctx) {
   render();
   return {toggle,close,root,trigger,items};
 }
+

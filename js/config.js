@@ -11,10 +11,27 @@ export const GUNS={
  rocket:{n:'Rocket',dmg:75,rate:1.1,spd:520,spread:.02,pel:1,mag:2,rel:2.8,life:1.1,critChance:.05,col:'#ff5a36',boom:100},
  pulse:{n:'Pulse Blaster',dmg:20,rate:.24,spd:1180,spread:.018,pel:1,mag:18,rel:1.7,life:.9,critChance:.08,col:'#62f0dc'},
  arc:{n:'Arc Caster',dmg:34,rate:.72,spd:760,spread:.09,pel:1,mag:7,rel:2.1,life:.7,critChance:.09,col:'#c39bff'},
+ burst:{n:'Burst Rifle',dmg:16,rate:.42,burst:3,spd:1080,spread:.04,pel:1,mag:24,rel:2,life:.84,critChance:.08,col:'#83bc6b'},
+ dmr:{n:'Marksman Rifle',dmg:43,rate:.47,spd:1400,spread:.015,pel:1,mag:10,rel:2,life:.95,critChance:.11,col:'#bbcca2'},
+ double_barrel:{n:'Double Barrel',dmg:9,rate:.29,spd:720,spread:.34,pel:9,mag:2,rel:1.85,life:.32,critChance:.05,col:'#dc9353'},
+ heavy_pistol:{n:'Heavy Pistol',dmg:32,rate:.41,spd:960,spread:.04,pel:1,mag:8,rel:1.65,life:.76,critChance:.09,col:'#e9dbc5'},
+ minigun:{n:'Minigun',dmg:7,rate:.06,spd:960,spread:.17,pel:1,mag:90,rel:4,life:.62,critChance:.04,col:'#edba61'},
+ crossbow:{n:'Crossbow',dmg:85,rate:.7,spd:780,spread:.008,pel:1,mag:1,rel:1.25,life:1.2,critChance:.14,col:'#a4d065'},
+ solar_cannon:{n:'Solar Cannon',dmg:92,rate:.97,spd:680,spread:.025,pel:1,mag:4,rel:2.6,life:1.1,boom:130,critChance:.05,col:'#ff9a36',exotic:true},
+ frostbite:{n:'Frostbite',dmg:41,rate:.4,spd:1170,spread:.025,pel:1,mag:12,rel:1.9,life:.85,slow:.7,critChance:.09,col:'#94edff',exotic:true},
+ void_reaper:{n:'Void Reaper',dmg:27,rate:.21,spd:960,spread:.055,pel:1,mag:20,rel:2.1,life:.86,critChance:.11,col:'#be79ff',exotic:true},
+ thunderstrike:{n:'Thunderstrike',dmg:82,rate:.94,spd:1650,spread:.01,pel:1,mag:5,rel:2.2,life:1,critChance:.15,col:'#76baff',exotic:true},
+ dragon_breath:{n:"Dragon's Breath",dmg:10,rate:.72,spd:770,spread:.25,pel:9,mag:6,rel:2.3,life:.39,critChance:.06,col:'#ff6440',exotic:true},
  arc_exotic:{n:'Exotic Arc Caster',dmg:70,rate:.55,spd:820,spread:.06,pel:1,mag:9,rel:1.9,life:.8,critChance:.12,col:'#ff8cf4',boom:118,exotic:true}};
 export const RARITIES=[{id:'common',label:'Common',color:'#aeb4b8',mult:1},{id:'uncommon',label:'Uncommon',color:'#55c878',mult:1.08},{id:'rare',label:'Rare',color:'#4e9cff',mult:1.16},{id:'epic',label:'Epic',color:'#b46bfa',mult:1.25},{id:'legendary',label:'Legendary',color:'#f5bd45',mult:1.35}];
 // Exotic weapons are standalone items and must not receive standard rarity variants.
 export const BASE_GUNS=Object.keys(GUNS).filter(k=>!GUNS[k].exotic);
 for(const k of BASE_GUNS){const base=GUNS[k];for(const r of RARITIES){const id=k+'_'+r.id;GUNS[id]={...base,n:base.n+' · '+r.label,col:r.color,dmg:Math.round(base.dmg*r.mult),rarity:r.id,model:k}}}
-GUNS.arc_exotic.rarity='exotic';GUNS.arc_exotic.model='arc';
-export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,arc:6};
+export const EXOTICS=Object.keys(GUNS).filter(k=>GUNS[k].exotic);
+for(const k of EXOTICS) GUNS[k].rarity='exotic';
+export const SUPPLIES={
+ bandage:'Bandage',shield_small:'Small Shield',shield_large:'Large Shield',
+ adrenaline:'Adrenaline',repair:'Repair Kit',ammo_box:'Ammo Box'
+};
+export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,arc:6,burst:8,dmr:6,double_barrel:6,heavy_pistol:8,minigun:2,crossbow:4};
+

@@ -30,7 +30,7 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      if (it.type === 'chest') continue;
+      if (!it.gun && it.type!=='med' && it.type!=='armor') continue;
       const d = ctx.dist(e, it);
       const want = it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
       if (want && d < ld) { l = it; ld = d; }
@@ -49,7 +49,7 @@ export function createBotSystem(ctx) {
       const diff = Math.atan2(Math.sin(want - e.a), Math.cos(want - e.a)); e.a += ctx.clamp(diff, -6 * dt, 6 * dt);
       if (e.hp < 35 && e.meds && d > 220) ctx.startHeal(e);
       if (Math.abs(diff) < .3 && d < ctx.GUNS[e.guns[e.cur].k].spd * ctx.GUNS[e.guns[e.cur].k].life && Math.random() < e.skill) ctx.fire(e);
-      const ideal = { shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[e.guns[e.cur].k] || 240;
+      const ideal = { double_barrel: 90, dragon_breath: 110, dmr: 340, shotgun: 110, auto: 110, sniper: 380, rocket: 260 }[ctx.GUNS[e.guns[e.cur].k].model||e.guns[e.cur].k] || 240;
       ang = want + (d > ideal + 60 ? 0 : d < ideal - 60 ? Math.PI : Math.PI / 2 * e.strafe); sp = 130;
     } else {
       if (e.hp < 75 && e.meds && !e.urgent) ctx.startHeal(e);
@@ -65,3 +65,4 @@ export function createBotSystem(ctx) {
   }
   return { hidden, sight, botThink, updateBot };
 }
+

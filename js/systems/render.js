@@ -1,12 +1,14 @@
 export function createRenderer(ctx) {
   let buttons=[];
   const widths = {
+    burst:41,dmr:43,double_barrel:38,heavy_pistol:36,minigun:43,crossbow:40,
+    solar_cannon:41,frostbite:42,void_reaper:40,thunderstrike:44,dragon_breath:40,
     pistol:34, revolver:36, smg:38, rifle:41, shotgun:42, auto:40,
     lmg:42, sniper:44, rocket:41, pulse:38, arc:40, arc_exotic:40
   };
   const sprites = new Map();
   if(typeof Image !== 'undefined'){
-    for(const id of [...Object.keys(widths),'med','armor','grenade','commonChest','rareChest','crate','bush']){
+    for(const id of [...Object.keys(widths),'med','armor','grenade','bandage','shield_small','shield_large','repair','adrenaline','ammo_box','commonChest','rareChest','crate','bush']){
       const image=new Image();
       image.src='./assets/sprites/'+id+'.png';
       sprites.set(id,image);
@@ -139,6 +141,7 @@ export function createRenderer(ctx) {
   }
   function fighter(e,player){
     const g=ctx.g,r=e.r;
+    if(e.chill>0||e.boost>0)circ(e.x,e.y,r+4,e.chill>0?'#83e9ff':'#ffe765');
     circ(e.x+3,e.y+5,r+1,'#142d3059');
     g.save();g.translate(e.x,e.y);g.rotate(e.a);
     circ(0,0,r,e.col);g.strokeStyle=player?'#fff9df':'#16292d';g.lineWidth=2.5;g.stroke();
@@ -182,7 +185,7 @@ function draw(){
   if(l.type==='chest'){chestModel(l)}
   else if(l.type==='med'){itemModel('med',l.x,l.y)}
   else if(l.type==='armor'){itemModel('armor',l.x,l.y)}
-  else if(l.type==='grenade'){itemModel('grenade',l.x,l.y)}
+  else drawSprite(l.type,l.x,l.y,34,34);
  }
  for(const e of ents){
   if(e.hp<=0||(e!==P&&hidden(e)&&dist(e,P)>70))continue;

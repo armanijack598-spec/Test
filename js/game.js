@@ -1,4 +1,4 @@
-import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS } from "./config.js";
+import { EXOTICS, W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
 import { createWorld } from "./systems/world.js";
 import { createCanvasTools } from "./systems/canvas.js";
@@ -56,7 +56,7 @@ let chests=[],activeChest=null,openingChest=null;
 function addChests(){chests=[];for(let i=0;i<78;i++){const p=freeSpot();const c={...p,type:'chest',rare:false,opened:false};chests.push(c);loot.push(c)}const p=freeSpot();const c={...p,type:'chest',rare:true,opened:false};chests.push(c);loot.push(c)}
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=82;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
 function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
-function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);if(c.rare){loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun('arc_exotic'),rarity:'exotic',fromChest:true});loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun('pulse_legendary'),rarity:'legendary',fromChest:true})}else{const r=rarityPick(),k=pickGun(),id=rarityGun(k,r);loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(id),rarity:r.id,fromChest:true});if(Math.random()<.58){const r2=rarityPick(),k2=pickGun();loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun(rarityGun(k2,r2)),rarity:r2.id,fromChest:true})}}}
+function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);if(c.rare){loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic',fromChest:true});loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun('pulse_legendary'),rarity:'legendary',fromChest:true})}else{const r=rarityPick(),k=pickGun(),id=rarityGun(k,r);loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(id),rarity:r.id,fromChest:true});if(Math.random()<.58){const r2=rarityPick(),k2=pickGun();loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun(rarityGun(k2,r2)),rarity:r2.id,fromChest:true})}}}
 function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>108){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);}}
 
 
@@ -66,6 +66,8 @@ const ZR=ZONE_RADII;
 const {updateZone}=createZoneSystem({W,rnd, get zone(){return zone}});
 
 export function move(e,dx,dy){
+ const speed=(e.boost>0?1.2:1)*(e.chill > 0 ? .75 : 1);
+ dx*=speed;dy*=speed;
  let hit=false;
  const nx=clamp(e.x+dx,e.r,W-e.r);if(!hitsWall(nx,e.y,e.r))e.x=nx;else hit=true;
  const ny=clamp(e.y+dy,e.r,W-e.r);if(!hitsWall(e.x,ny,e.r))e.y=ny;else hit=true;
@@ -116,7 +118,7 @@ const matchContext={
 };
 const match=createMatchSystem(matchContext);
 const simulation=createSimulationSystem({
-  GUNS,rnd,dist,hitsWall,updateZone,updateBot,updatePlayer,autoTake,nearbyChest,hurt,explode,
+  GUNS,rnd,dist,hitsWall,fire,updateZone,updateBot,updatePlayer,autoTake,nearbyChest,hurt,explode,
   get time(){return time},set time(v){time=v},get ents(){return ents},get P(){return P},get state(){return state},
   get zone(){return zone},get loot(){return loot},get shots(){return shots},get fx(){return fx},get feed(){return feed},
   set activeChest(v){activeChest=v},updateChestOpening
@@ -127,4 +129,5 @@ const update=simulation.update;
 
 bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
 window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
+
 

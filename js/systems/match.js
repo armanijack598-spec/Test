@@ -1,4 +1,4 @@
-import { N, TAU } from "../config.js";
+import { SUPPLIES, N, TAU } from "../config.js";
 
 export function createMatchSystem(ctx) {
   function start() {
@@ -24,6 +24,9 @@ export function createMatchSystem(ctx) {
     // Chests replace most loose weapon spawns and remain the primary weapon source.
     for (let i = ctx.loot.length - 1; i >= 0; i--) if (ctx.loot[i].type === 'gun' && Math.random() < .90) ctx.loot.splice(i, 1);
     ctx.addChests();
+    for(const type of Object.keys(SUPPLIES)){
+      for(let i=0;i<5;i++)ctx.loot.push({...ctx.freeSpot(),type});
+    }
     const names = ['Juniper','Moss','Ace','Vex','Pickle','Rook','Nova','Biscuit','Fang','Echo','Tango','Waffle','Grit','Sable','Zed','Maple','Bruno','Kit','Flint','Onyx','Pepper','Jinx','Cobalt','Hazel','Ridge','Mango','Sprocket','Luna','Dune'];
     ctx.ents = [];
     for (let i = 0; i < N; i++) {
@@ -49,3 +52,4 @@ export function createMatchSystem(ctx) {
   }
   return { start, end };
 }
+
