@@ -60,7 +60,8 @@ function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.in
 function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);}}
 
 
-function newGame(){match.start()}
+let evaluationMode=false;
+function newGame(){evaluationMode=false;match.start()}
 
 const ZR=ZONE_RADII;
 const {updateZone}=createZoneSystem({W,rnd, get zone(){return zone}});
@@ -76,7 +77,7 @@ export function move(e,dx,dy){
 function nearGun(e){return inventory.nearGun(e)}
 function autoTake(e){return inventory.autoTake(e)}
 function takeGun(e,l){return inventory.takeGun(e,l)}
-function end(win,place){match.end(win,place)}
+function end(win,place){if(!evaluationMode)match.end(win,place)}
 
 
 
@@ -128,6 +129,6 @@ const update=simulation.update;
 
 
 bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
+window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame();evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
 
 
