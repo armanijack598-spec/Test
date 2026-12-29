@@ -203,7 +203,7 @@ export function createRenderer(ctx) {
   function roomFloor(b){
     const {x,y,w,h,style}=b,g=ctx.g,color=floors[style]||b.color;
     rect(x+5,y+7,w,h,'#233a3377',4);rect(x,y,w,h,'#35463f',2);
-    rect(x+17,y+17,w-34,h-34,color,1);
+    rect(x,y,w,h,color,1); // Wall segments are rendered separately; doorways retain the floor color.
     g.save();g.globalAlpha=.22;
     if(style==='cabin'||style==='adobe'){
       for(let i=y+34;i<y+h-16;i+=18){rect(x+18,i,w-36,1,'#5a4635',0);for(let j=x+35+(i%3)*15;j<x+w-18;j+=75)rect(j,i-17,1,17,'#5a4635',0);}
@@ -306,8 +306,8 @@ function draw(){
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
  for(const b of shots)bulletModel(b);
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else circ(f.x,f.y,4,f.col)}
- for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,viewer)<b.r?.58:1;g.save();g.globalAlpha=a;drawSprite('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
- for(const w of walls)if(seen(w.x,w.y,260))wall(w);
+ for(const b of bushes){if(!seen(b.x,b.y,b.r*1.25))continue;const a=dist(b,viewer)<b.r?.58:1;g.save();g.globalAlpha=a;drawSprite('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
+ for(const w of walls)if(seen(w.x+w.w/2,w.y+w.h/2,Math.max(w.w,w.h)/2+12))wall(w);
  g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(cam.x-3000,cam.y-3000,6000,6000);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill();
  g.strokeStyle='#c9b3ff';g.lineWidth=5;g.beginPath();g.arc(zone.x,zone.y,zone.r,0,TAU);g.stroke();
  if(zone.to){g.setLineDash([14,12]);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(zone.to.x,zone.to.y,zone.to.r,0,TAU);g.stroke();g.setLineDash([])}
@@ -318,7 +318,7 @@ function mapGraphic(mx,my,m,full=false){
  const {g,zone:z,P,W,mapLayout:layout}=ctx,k=m/W;
  g.save();g.beginPath();g.rect(mx,my,m,m);g.clip();rect(mx,my,m,m,'#719360',0);
  if(layout){
-   for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':'#557e50';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
+   for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
    for(const d of layout.sites)rect(mx+d.x0*k,my+d.y0*k,d.w*k,d.h*k,d.ground,full?5:1);
    for(const r of layout.roads)rect(mx+r.x*k,my+r.y*k,r.w*k,r.h*k,'#777f7c',0);
    for(const p of ctx.buildings)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),'#3b4c4b',0);
