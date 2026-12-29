@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 
 <title>Last Circle</title>
-<meta name="claude:search" content="Last Circle is a top-down 2D battle royale game against 19 bots. Loot weapons, armor and medkits, stay inside the shrinking storm and be the last one standing. Plays with touch sticks or keyboard and mouse.">
+<meta name="claude:search" content="Last Circle is a top-down 2D battle royale game against 29 bots. Loot weapons, armor and medkits, stay inside the shrinking storm and be the last one standing. Plays with touch sticks or keyboard and mouse.">
 <meta name="claude:viewport-fit-sides" content="cover">
 
 <link rel="stylesheet" href="./css/style.css">
@@ -16,12 +16,38 @@
 <body>
 <div id="wrap">
 <canvas id="c"></canvas>
+<div id="watch-controls" hidden aria-label="Spectator controls">
+  <button id="watch-prev" type="button" aria-label="Previous contestant">‹</button>
+  <span id="watch-name" aria-live="polite">Spectating</span>
+  <button id="watch-next" type="button" aria-label="Next contestant">›</button>
+  <button id="watch-exit" type="button">Exit</button>
+</div>
 <div id="card"><div id="box">
 <h1 id="title">Last Circle</h1>
-<p id="msg">30 drop in. 1 walks out. Loot up and stay inside the purple storm line.</p>
+<p id="msg">Choose your starting district, or let the island decide.</p>
+<section id="setup">
+<div class="match-facts"><span>Solo</span><span>30 contestants</span><span>Procedural island</span></div>
+<label class="field-label" for="deployment">Starting district</label>
+<select id="deployment">
+  <option value="random">Random deployment</option>
+  <option value="grove">Copper Grove</option>
+  <option value="yards">Slate Yards</option>
+  <option value="basin">Sunset Basin</option>
+  <option value="relay">Northstar Relay</option>
+  <option value="crossing">Willow Crossing</option>
+</select>
+<label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label>
+<details class="controls"><summary>Controls</summary>
 <p><b>Touch:</b> left thumb moves, hold FIRE to shoot. Auto aim locks onto enemies; drag from FIRE to aim yourself. Tap a gun slot to switch. Better guns than your pistol are grabbed automatically. Move close to a chest, then tap OPEN (or press F) and stay nearby briefly while it opens. Chests do not open automatically.</p>
 <p><b>Keyboard:</b> WASD move, mouse or Space to fire, T auto aim on/off, H heal, Q or scroll to switch, F open a nearby chest, E take a nearby gun, R reload.</p>
-<button id="go">Drop in</button>
+</details>
+</section>
+<section id="results" hidden aria-label="Match statistics">
+  <div class="result-grid"><div><strong id="placement">—</strong><span>Placement</span></div><div><strong id="duration">—</strong><span>Time</span></div><div><strong id="eliminations">—</strong><span>Eliminations</span></div></div>
+  <button id="spectate" type="button" class="secondary">Watch remaining contestants</button>
+  <button id="lobby" type="button" class="secondary">Return to lobby</button>
+</section>
+<button id="go" type="button">Deploy</button>
 </div></div>
 </div>
 <script type="module" src="./js/game.js"></script>

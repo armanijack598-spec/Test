@@ -7,7 +7,7 @@ import { createBotSystem } from "./systems/bots.js";
 import { createCombatSystem } from "./systems/combat.js";
 import { createRenderer } from "./systems/render.js";
 import { createInputSystem } from "./systems/input.js";
-import { createMatchSystem } from "./systems/match.js";
+import { DISTRICTS, createMatchSystem } from "./systems/match.js";
 import { createZoneSystem, ZONE_RADII } from "./systems/zone.js";
 import { createSimulationSystem } from "./systems/simulation.js";
 import { createPlayerSystem } from "./systems/player.js";
@@ -24,7 +24,7 @@ function resize(){dpr=Math.min(devicePixelRatio||1,2);W_=cv.clientWidth;H_=cv.cl
 addEventListener('resize',resize);resize();
 
 const world=createWorld(W);
-let walls=world.walls;
+let walls=world.walls, buildings=[], spectator=null;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
 const runtimeContext = {
   W, GUNS, rnd, clamp, dist,
@@ -40,10 +40,10 @@ Object.assign(botContext,{fire,reload,startHeal});
 const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
-  get P(){return P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
+  get P(){return P}, get viewer(){return state==="spectate"?spectator:P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
   get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
-  get bushes(){return bushes}, get walls(){return walls}, get lock(){return input.lock}, get sticks(){return input.sticks},
+  get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
   GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
@@ -57,11 +57,77 @@ function addChests(){openingChest=null;chests=[];for(let i=0;i<78;i++){const p=f
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
 function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
 function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);if(c.rare){loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic',fromChest:true});loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun('pulse_legendary'),rarity:'legendary',fromChest:true})}else{const r=rarityPick(),k=pickGun(),id=rarityGun(k,r);loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(id),rarity:r.id,fromChest:true});if(Math.random()<.58){const r2=rarityPick(),k2=pickGun();loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun(rarityGun(k2,r2)),rarity:r2.id,fromChest:true})}}}
-function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);}}
+function updateBotChest(e,dt){
+  const c=e.goal?.chest;
+  if(!c||c.opened||e.urgent||e.target?.hp>0||dist(e,c)>64||openingChest?.chest===c){
+    e.chestProgress=null;return;
+  }
+  if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0};
+  e.chestProgress.t+=dt;
+  if(e.chestProgress.t>=.72){e.chestProgress=null;finishChestOpen(c);}
+}
+function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);playCue('chest');}}
 
 
 let evaluationMode=false;
-function newGame(){evaluationMode=false;match.start()}
+const ui = id => document.getElementById(id);
+let audio=null;
+function unlockAudio(){
+  if(!ui('sound')?.checked)return;
+  const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+  if(!Audio)return;
+  try{
+    audio ||= new Audio();
+    if(audio.state==='suspended')audio.resume().catch(()=>{});
+  }catch{}
+}
+function playCue(kind){
+  if(!ui('sound')?.checked||audio?.state!=='running')return;
+  // Short interface feedback, not background music. No asset downloads.
+  try{
+    const cues={deploy:[330,510,.14],chest:[450,850,.18],zone:[180,120,.28],result:[430,230,.23]};
+    const [from,to,duration]=cues[kind];
+    const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+    osc.type='sine';osc.frequency.setValueAtTime(from,now);osc.frequency.exponentialRampToValueAtTime(to,now+duration);
+    gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(.07,now+.012);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
+    osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+duration+.02);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  }catch{}
+}
+ui('go').addEventListener('click',unlockAudio);
+ui('sound')?.addEventListener('change',unlockAudio);
+function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;match.start(deployment);playCue('deploy');}
+function showResults(){
+  state='over'; card.style.display='flex';
+  if(ui('watch-controls'))ui('watch-controls').hidden=true;
+  if(ui('spectate'))ui('spectate').hidden=ents.filter(e=>e.hp>0).length<2;
+}
+function cycleSpectator(direction=1){
+  const alive=ents.filter(e=>e.hp>0);
+  if(alive.length<2){showResults();return;}
+  const i=alive.indexOf(spectator);
+  spectator=alive[(i<0?0:(i+direction+alive.length)%alive.length)];
+  if(ui('watch-name'))ui('watch-name').textContent=spectator.name+' · '+alive.length+' remaining';
+}
+function beginSpectate(){
+  if(state!=='over'||P.hp>0||ents.filter(e=>e.hp>0).length<2)return;
+  state='spectate'; spectator=null;card.style.display='none';
+  if(ui('watch-controls'))ui('watch-controls').hidden=false;
+  cycleSpectator();
+}
+ui('spectate')?.addEventListener('click',beginSpectate);
+ui('watch-prev')?.addEventListener('click',()=>cycleSpectator(-1));
+ui('watch-next')?.addEventListener('click',()=>cycleSpectator(1));
+ui('watch-exit')?.addEventListener('click',showResults);
+function showLobby(){
+  state='menu'; card.style.display='flex';
+  ui('title').textContent='Last Circle';
+  ui('msg').textContent='Choose your starting district, or let the island decide.';
+  ui('go').textContent='Deploy';
+  if(ui('setup'))ui('setup').hidden=false;
+  if(ui('results'))ui('results').hidden=true;
+}
+ui('lobby')?.addEventListener('click', showLobby);
 
 const ZR=ZONE_RADII;
 const {updateZone}=createZoneSystem({W,rnd, get zone(){return zone}});
@@ -111,6 +177,17 @@ const updatePlayer=playerSystem.updatePlayer;
 
 const matchContext={
   W,rnd,dist,world,addWall,freeSpot,gun,pickGun,addChests,cam,card,
+  get buildings(){return buildings},set buildings(v){buildings=v},
+  onStart(){spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
+  onEnd({win,place,seconds,kills}){
+    playCue('result');
+    if(ui('spectate'))ui('spectate').hidden=win||ents.filter(e=>e.hp>0).length<2;
+    if(ui('setup'))ui('setup').hidden=true;
+    if(ui('results'))ui('results').hidden=false;
+    if(ui('placement'))ui('placement').textContent='#'+place;
+    if(ui('duration'))ui('duration').textContent=Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+    if(ui('eliminations'))ui('eliminations').textContent=kills;
+  },
   get walls(){return walls}, get bushes(){return bushes}, set bushes(v){bushes=v},
   get loot(){return loot}, set loot(v){loot=v}, get shots(){return shots}, set shots(v){shots=v},
   get fx(){return fx}, set fx(v){fx=v}, get feed(){return feed}, set feed(v){feed=v}, get ents(){return ents}, set ents(v){ents=v},
@@ -122,13 +199,22 @@ const simulation=createSimulationSystem({
   GUNS,rnd,dist,hitsWall,fire,updateZone,updateBot,updatePlayer,autoTake,nearbyChest,hurt,explode,
   get time(){return time},set time(v){time=v},get ents(){return ents},get P(){return P},get state(){return state},
   get zone(){return zone},get loot(){return loot},get shots(){return shots},get fx(){return fx},get feed(){return feed},
-  set activeChest(v){activeChest=v},updateChestOpening
+  set activeChest(v){activeChest=v},updateChestOpening,updateBotChest
 });
-const update=simulation.update;
+function update(dt){
+  const wasShrinking=zone.shrinking;
+  simulation.update(dt);
+  if(state==='play'&&!wasShrinking&&zone.shrinking)playCue('zone');
+  if(state==='spectate'){
+    if(ents.filter(e=>e.hp>0).length<2)showResults();
+    else if(!spectator||spectator.hp<=0)cycleSpectator();
+    else if(ui('watch-name')){const label=spectator.name+' · '+ents.filter(e=>e.hp>0).length+' remaining';if(ui('watch-name').textContent!==label)ui('watch-name').textContent=label;}
+  }
+}
 
 
 
 bootGame({go:document.getElementById('go'),title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame();evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu};
+window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

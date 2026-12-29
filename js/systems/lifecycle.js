@@ -22,7 +22,7 @@ export function bootGame(ctx) {
         const dt = Math.min(.033, Math.max(0, (now - last) / 1000));
         last = now;
         if (ctx.state !== 'menu') {
-          if (ctx.state === 'play') ctx.update(dt);
+          if (ctx.state === 'play' || ctx.state === 'spectate') ctx.update(dt);
           ctx.draw();
         }
       }

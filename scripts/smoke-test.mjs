@@ -88,3 +88,42 @@ game.P.x = pending.x; game.P.y = pending.y;
 for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
 assert.equal(pending.opened, false, 'restart must discard previous chest interaction');
 console.log('Match reset regression passed.');
+
+// District choices must start within the selected area and away from walls.
+const { DISTRICTS } = await import('../js/systems/match.js');
+for(const d of DISTRICTS){
+  window.__lc.start(d.id);
+  assert.ok(Math.hypot(game.P.x-d.x*5600,game.P.y-d.y*5600)<=490.01, 'deployment in '+d.name);
+  assert.equal(game.ents.length,30);
+  assert.doesNotThrow(()=>window.__lc.draw());
+}
+window.__lc.start('random');
+const bot=game.ents[1], botChest=game.loot.find(l=>l.type==='chest'&&!l.rare);
+bot.x=botChest.x;bot.y=botChest.y;bot.think=99;bot.target=null;bot.goal={x:botChest.x,y:botChest.y,chest:botChest};
+for(let i=0;i<20;i++)window.__lc.step(1/60);
+assert.equal(botChest.opened,false,'bot cannot instantly open a chest');
+for(let i=0;i<30;i++)window.__lc.step(1/60);
+assert.equal(botChest.opened,true,'bot should finish interacting with a chest');
+console.log('District deployment and bot chest interaction passed.');
+
+// Spectating follows living contestants, continues the match, and returns to results.
+window.__lc.start();
+// Force an ordinary storm elimination with a small zone.
+game.zone.r=1;game.zone.x=0;game.zone.y=0;
+game.P.hp=.001;
+window.__lc.step(1/30);
+assert.equal(game.state,'over');
+window.__lc.beginSpectate();
+assert.equal(game.state,'spectate');
+const before=window.__lc.spectator;
+window.__lc.cycleSpectator(1);
+assert.notEqual(window.__lc.spectator,before);
+const t=game.time;
+window.__lc.step(1/30);
+assert.ok(game.time>t);
+assert.doesNotThrow(()=>window.__lc.draw());
+window.__lc.showResults();
+assert.equal(game.state,'over');
+window.__lc.start();
+assert.equal(game.state,'play');
+console.log('Spectator lifecycle passed.');

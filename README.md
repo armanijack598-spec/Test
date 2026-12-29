@@ -2,6 +2,14 @@
 
 This project is the original Last Circle game, retaining its original canvas presentation, gameplay rules, bot opponents, chest and weapon loot, keyboard/mouse controls, touch controls, and HUD. It replaces the separate stylized rebuild in the target repository.
 
+## Island and match flow
+
+- Five distinct named districts with clustered buildings, region-specific floor and terrain colors, and minimap labels.
+- Select a district or random deployment before a solo match.
+- Bots can open nearby unopened chests using a timed interaction.
+- Match results show placement, duration and eliminations; eliminated players can watch remaining contestants and cycle between them.
+- Toggle brief interface, chest, and zone sound cues in the lobby.
+
 ## Project layout
 
 - `index.html` — page shell and game mount points.
@@ -41,7 +49,7 @@ Then open `http://localhost:8000`.
 npm test
 ```
 
-This checks syntax for every module and runs a gameplay smoke test covering startup, match creation, bot simulation, chest opening, and player firing.
+This checks syntax for every module and runs a gameplay smoke test covering startup, match creation, bot simulation, chest opening, player firing, district deployment, bot chest interactions, and spectator lifecycle.
 
 ## Deployment
 

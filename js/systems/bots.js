@@ -30,13 +30,14 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      if (!it.gun && !['med','armor','bandage','shield_small','shield_large','repair'].includes(it.type)) continue;
+      if (!it.gun && !['chest','med','armor','bandage','shield_small','shield_large','repair'].includes(it.type)) continue;
+      if (it.type === 'chest' && it.opened) continue;
       const d = ctx.dist(e, it);
-      const want = it.type === 'bandage' ? e.hp <= 65 : it.type === 'shield_small' ? e.armor <= 35 : it.type === 'shield_large' ? e.armor <= 85 : it.type === 'repair' ? e.armor > 0 && e.armor <= 85 : it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
+      const want = it.type === 'chest' ? e.guns.length < 2 || e.guns.some(w=>w.k==='pistol') : it.type === 'bandage' ? e.hp <= 65 : it.type === 'shield_small' ? e.armor <= 35 : it.type === 'shield_large' ? e.armor <= 85 : it.type === 'repair' ? e.armor > 0 && e.armor <= 85 : it.type === 'med' ? e.meds < 4 : it.type === 'armor' ? e.armor < 60 : e.guns.length < 2 || (e.guns[e.cur].k === 'pistol' && it.gun.k !== 'pistol');
       if (want && d < ld) { l = it; ld = d; }
     }
-    if (l) e.goal = { x: l.x, y: l.y };
-    else if (!e.goal || ctx.dist(e, e.goal) < 30)
+    if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest' ? l : null };
+    else if (!e.goal || e.goal.chest?.opened || ctx.dist(e, e.goal) < 30)
       e.goal = { x: ctx.clamp(safe.x + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50), y: ctx.clamp(safe.y + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50) };
   }
 

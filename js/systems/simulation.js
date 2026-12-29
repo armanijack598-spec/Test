@@ -4,7 +4,7 @@ export function createSimulationSystem(ctx) {
     ctx.updateChestOpening?.(dt);
     ctx.updateZone(dt);
     for (const e of ctx.ents) {
-      if (e.hp <= 0 || ctx.state !== 'play') continue;
+      if (e.hp <= 0 || !['play','spectate'].includes(ctx.state)) continue;
       e.cd -= dt; e.seen = Math.max(0, e.seen - dt); e.hurtT = Math.max(0, (e.hurtT || 0) - dt);
       if (e.rel > 0 && (e.rel -= dt) <= 0) { e.rel = 0; const w = e.guns[e.cur]; w.ammo = ctx.GUNS[w.k].mag; }
       if (e.heal > 0 && (e.heal -= dt) <= 0) { e.heal = 0; e.meds--; ctx.fx.push({ x: e.x, y: e.y, vx: 0, vy: -60, t: .5, col: '#8ee36b' }); e.hp = Math.min(100, e.hp + 55); }
@@ -14,6 +14,7 @@ export function createSimulationSystem(ctx) {
         else if(e.cd<=0)ctx.fire(e,true);
       }
       e.bot ? ctx.updateBot(e, dt) : ctx.updatePlayer(dt);
+      if(e.bot)ctx.updateBotChest?.(e,dt);
       ctx.autoTake(e);
       if (e === ctx.P) ctx.activeChest = ctx.nearbyChest(ctx.P);
       for (let i = ctx.loot.length - 1; i >= 0; i--) {
