@@ -1,5 +1,40 @@
 import { WEAPON_WIDTHS, SPRITE_IDS, weaponSprite, spritePath } from './sprites.js';
 import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount} from "./inventory.js";
+// Stable ground decoration is visual only. It never consumes gameplay RNG,
+// adds cover, or occupies the entrances, roads and loot anchors.
+const siteVegetation={
+  grove:'clover',works:'reeds',yards:'tufts',gardens:'flowers',crossing:'flowers',
+  station:'dryGrass',basin:'succulents',quarry:'shale',relay:'tufts'
+};
+const pondFor=n=>({x:n.x+n.rx*.08,y:n.y-n.ry*.03,rx:n.rx*.46,ry:n.ry*.31,angle:-.16});
+function overlapsPond(x,y,r,n){
+  const p=pondFor(n),dx=x-p.x,dy=y-p.y,c=Math.cos(p.angle),s=Math.sin(p.angle);
+  return ((dx*c+dy*s)/(p.rx+r))**2+((-dx*s+dy*c)/(p.ry+r))**2<1;
+}
+export function buildGroundDecor(layout,{buildings=[],walls=[],bushes=[]}={}){
+  const decor=[],blocks=[...layout.roads,...layout.props,...buildings,...walls];
+  const overlaps=(b,x,y,r)=>x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h;
+  const clear=(x,y,r)=>!blocks.some(b=>overlaps(b,x,y,r+7))
+    &&!bushes.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r)
+    &&!layout.lootAnchors.some(b=>Math.hypot(x-b.x,y-b.y)<r+40)
+    &&!decor.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r+12);
+  function scatter(cx,cy,rx,ry,count,kind,region,n=null){
+    let seed= Math.floor(cx*13+cy*31)+17;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    let added=0;
+    for(let i=0;i<count*20&&added<count;i++){
+      const angle=rand()*Math.PI*2,d=Math.sqrt(rand())*.94;
+      const x=cx+Math.cos(angle)*rx*d,y=cy+Math.sin(angle)*ry*d;
+      const r=11+rand()*8,variant=Math.floor(rand()*3),rotation=rand()*Math.PI*2;
+      if(n?.kind==='grassbank'&&overlapsPond(x,y,r+10,n))continue;
+      if(!clear(x,y,r))continue;
+      decor.push({x,y,r,kind,variant,rotation,region});added++;
+    }
+  }
+  for(const d of layout.sites)scatter(d.cx,d.cy,d.w*.56,d.h*.56,28,siteVegetation[d.theme]||'tufts',d.id);
+  for(const n of layout.natural)scatter(n.x,n.y,n.rx,n.ry,24,n.kind==='ridge'?'shale':n.kind==='grassbank'?'reeds':'clover',n.kind,n);
+  return decor;
+}
 export function createRenderer(ctx) {
   let buttons=[];
   const widths=WEAPON_WIDTHS;
@@ -169,32 +204,73 @@ export function createRenderer(ctx) {
     if(r.axis==='h'){rect(r.x,r.y+9,r.w,3,'#c8c2ab',0);rect(r.x,r.y+r.h-12,r.w,3,'#c8c2ab',0);for(let x=r.x+22+Math.max(0,Math.floor((minX-r.x-22)/66))*66;x<Math.min(r.x+r.w-20,maxX+66);x+=66)rect(x,r.y+r.h/2-2,34,4,'#e0d4a4',1);}
     else{rect(r.x+9,r.y,3,r.h,'#c8c2ab',0);rect(r.x+r.w-12,r.y,3,r.h,'#c8c2ab',0);for(let y=r.y+22+Math.max(0,Math.floor((minY-r.y-22)/66))*66;y<Math.min(r.y+r.h-20,maxY+66);y+=66)rect(r.x+r.w/2-2,y,4,34,'#e0d4a4',1);}
   }
-  function meadowFlowers(n){
-    const g=ctx.g;
-    if(n.kind==='ridge')return;
-    g.save();
-    for(let i=0;i<22;i++){
-      const a=i*2.39996,r=.25+.65*Math.sqrt((i+1)/22);
-      const x=n.x+Math.cos(a)*n.rx*r,y=n.y+Math.sin(a)*n.ry*r;
-      rect(x-1,y,2,6,'#527b42',1);
-      circ(x-2,y-2,3,i%3===0?'#fff2b0':'#f5e6d1');
-      circ(x+2,y-3,3,i%3===0?'#fff2b0':'#f5e6d1');
-      circ(x,y-2,1.6,'#e9ae51');
+  function groundVegetation(d){
+    const g=ctx.g,{x,y,r,kind,rotation,variant}=d;
+    g.save();g.translate(x,y);g.rotate(rotation);g.scale(r/16,r/16);
+    // Flat clusters read as ground detail rather than solid obstacles.
+    if(kind==='shale'){
+      for(let i=0;i<4;i++){const px=(i%2)*12-8,py=Math.floor(i/2)*10-5;
+        g.fillStyle=i%2?'#b3a58c':'#837d6c';
+        g.beginPath();g.moveTo(px-4,py);g.lineTo(px-1,py-4);g.lineTo(px+5,py-2);g.lineTo(px+3,py+3);g.closePath();g.fill();
+        rect(px-1,py-3,4,1,'#e4d2ab',0);
+      }
+    }else if(kind==='succulents'){
+      for(const [px,py,size] of [[-6,3,1],[7,-5,.75]]){
+        g.save();g.translate(px,py);g.scale(size,size);
+        for(let i=0;i<7;i++){g.rotate(Math.PI*2/7);g.fillStyle=i%2?'#65956e':'#90b579';g.beginPath();g.ellipse(0,-4,2.8,6,0,0,Math.PI*2);g.fill();}
+        circ(0,0,2.4,'#d1dca1');g.restore();
+      }
+    }else if(kind==='flowers'||kind==='clover'){
+      const petals=kind==='clover'?['#ecd798','#d99a60','#f0e0bf']:['#edb0b0','#fff0b1','#d6b6ed'];
+      for(const [px,py] of [[-8,3],[2,-6],[8,5]]){
+        for(const side of [-1,1]){
+          g.fillStyle='#628b51';g.beginPath();g.ellipse(px+side*3,py+3,2.3,4,side*.8,0,Math.PI*2);g.fill();
+        }
+        for(let i=0;i<5;i++){const a=i*Math.PI*2/5;circ(px+Math.cos(a)*2.5,py+Math.sin(a)*2.5,2.5,petals[variant]);}
+        circ(px,py,1.7,'#d8a14e');
+      }
+    }else{
+      const dry=kind==='dryGrass',reed=kind==='reeds';
+      for(const [px,py] of [[-8,4],[0,-4],[7,6]]){
+        for(let i=0;i<5;i++){
+          const dx=(i-2)*2.6,dy=reed?9:6;
+          g.fillStyle=dry?(i%2?'#cbaf71':'#a79155'):(i%2?'#8eb266':'#527c4d');
+          g.beginPath();g.moveTo(px-1,py+3);g.lineTo(px+dx,py-dy-i%2*2);g.lineTo(px+1,py+3);g.closePath();g.fill();
+          if(reed&&i%2===0){circ(px+dx,py-dy,1.5,'#a08158');}
+        }
+      }
+    }
+    g.restore();
+  }
+  function drawPond(n,ox=0,oy=0,k=1,details=true){
+    const g=ctx.g,p=pondFor(n);g.save();g.translate(ox+p.x*k,oy+p.y*k);g.rotate(p.angle);g.scale(k,k);
+    g.fillStyle='#c5b078';g.beginPath();g.ellipse(0,0,p.rx,p.ry,0,0,Math.PI*2);g.fill();
+    g.fillStyle='#56b9d2';g.beginPath();g.ellipse(0,0,p.rx*.85,p.ry*.81,0,0,Math.PI*2);g.fill();
+    if(details){
+      g.fillStyle='#a9e3e4';g.beginPath();g.ellipse(0,0,p.rx*.75,p.ry*.7,0,0,Math.PI*2);g.fill();
+      g.fillStyle='#72c7d7';g.beginPath();g.ellipse(0,0,p.rx*.56,p.ry*.56,0,0,Math.PI*2);g.fill();
+      // Shallow water, lily pads and highlights imply a walkable bank.
+      for(const [x,y] of [[-.38,-.32],[.42,.28],[-.42,.37]]){
+        const px=x*p.rx,py=y*p.ry;
+        g.fillStyle='#6b995b';g.beginPath();g.arc(px,py,7,.6,Math.PI*2);g.lineTo(px,py);g.closePath();g.fill();
+        circ(px-1,py-2,2.5,'#f0d8bf');
+      }
+      for(const [x,y] of [[-.15,-.18],[.18,.06],[-.24,.28]])rect(x*p.rx,y*p.ry,23,2,'#d5f1e5',1);
     }
     g.restore();
   }
   function naturalGround(n){
     const g=ctx.g,{x,y,rx,ry,kind}=n;g.fillStyle=kind==='ridge'?'#a6977a':kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(x,y,rx,ry,.16,0,Math.PI*2);g.fill();
     g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();
-    // A small pond gives the grassbank a readable landmark without changing collision.
-    if(kind==='grassbank'){
-      g.save();g.translate(x+rx*.08,y-ry*.03);g.rotate(-.16);
-      g.fillStyle='#c5b078';g.beginPath();g.ellipse(0,0,rx*.46,ry*.31,0,0,Math.PI*2);g.fill();
-      g.fillStyle='#56b9d2';g.beginPath();g.ellipse(0,-3,rx*.39,ry*.25,0,0,Math.PI*2);g.fill();
-      g.fillStyle='#b2e8e4';g.globalAlpha=.7;g.beginPath();g.ellipse(-rx*.08,-ry*.07,rx*.16,5,0,0,Math.PI*2);g.fill();
-      g.restore();
+    if(kind==='grassbank')drawPond(n);
+  }
+  let decoratedLayout,groundDecor=[];
+  function vegetation(layout,seen){
+    if(layout!==decoratedLayout){
+      decoratedLayout=layout;
+      groundDecor=buildGroundDecor(layout,{buildings:ctx.buildings,walls:ctx.walls,bushes:ctx.bushes});
     }
-    meadowFlowers(n);
+    for(const d of groundDecor)if(seen(d.x,d.y,d.r+4))groundVegetation(d);
   }
   function districtGround(g,d,ox,oy,k){
     const palette={grove:'#a4c875',gardens:'#b2d47d',works:'#b7c7bd',yards:'#b7bdb4',crossing:'#dfc99b',station:'#dac6a1',basin:'#efd08d',quarry:'#c7b69a',relay:'#c4d5d6'};
@@ -369,6 +445,7 @@ function draw(){
   for(const d of layout.sites)if(seen(d.cx,d.cy,920))siteGround(d);
   for(const r of layout.roads)street(r,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
   for(const p of layout.props)if(seen(p.x+p.w/2,p.y+p.h/2,Math.max(p.w,p.h)/2))groundProp(p);
+  vegetation(layout,seen);
  }
  for(const b of ctx.buildings){if(seen(b.x+b.w/2,b.y+b.h/2,Math.max(b.w,b.h)/2))roomFloor(b);}
  for(const d of ctx.DISTRICTS){
@@ -406,6 +483,7 @@ function mapGraphic(mx,my,m,full=false){
  if(layout){
    for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
    for(const d of layout.sites)districtGround(g,d,mx,my,k);
+   for(const n of layout.natural||[])if(n.kind==='grassbank')drawPond(n,mx,my,k,false);
    for(const r of layout.roads)rect(mx+r.x*k,my+r.y*k,r.w*k,r.h*k,'#777f7c',0);
    for(const p of ctx.buildings)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),'#3b4c4b',0);
    if(full){for(const p of ctx.walls)if(p.kind)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),p.col||'#647d6e',1);for(const b of ctx.bushes)if(b.r>=30)circ(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),'#3c6746');}
