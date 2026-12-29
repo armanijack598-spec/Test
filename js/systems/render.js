@@ -9,13 +9,13 @@ export function createRenderer(ctx) {
     sniper:[0,2],lmg:[1,2],pulse:[2,2],arc:[3,2],arc_exotic:[3,2]
   };
   const itemCells = {
-    commonChest:[256,480],rareChest:[512,480],
-    med:[256,640],armor:[512,640],grenade:[768,640]
+    commonChest:[256,480,160],rareChest:[512,480,160],
+    med:[256,640,128],armor:[512,640,128],grenade:[768,640,128]
   };
   function drawAtlasItem(kind,x,y,w,h){
     const p=itemCells[kind];
     if(spriteAtlas?.complete&&spriteAtlas.naturalWidth&&p){
-      ctx.g.drawImage(spriteAtlas,p[0],p[1],256,160,x-w/2,y-h/2,w,h);
+      ctx.g.drawImage(spriteAtlas,p[0],p[1],256,p[2],x-w/2,y-h/2,w,h);
       return;
     }
     // The original 4x3 sheet has no dedicated crate or bush tiles.
