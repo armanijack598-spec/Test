@@ -158,13 +158,33 @@ assert.equal(game.P.slots.length,5);
 assert.ok(game.loot.filter(l=>l.type==='ammo_box').length===20);
 const supplies=game.loot.filter(l=>['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type));
 assert.ok(supplies.length<40,'consumables should be uncommon floor loot');
-const opened=game.loot.find(l=>l.type==='chest');
-game.P.x=opened.x;game.P.y=opened.y;
-window.__lc.openChest(opened);
-for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.ok(opened.opened);
-assert.ok(game.loot.some(l=>l.type==='ammo_box'&&l.fromChest)||game.P.ammoReserve>36,'chest must award ammo');
-assert.ok(game.loot.some(l=>l.fromChest&&['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type))||game.P.slots.some(l=>l?.type&&l.type!=='med')||game.P.slots.some(l=>l?.type==='med'&&l.count>1),'chest must award a consumable');
+// Isolate reward accounting from nearby bots, which can legitimately collect
+// chest drops before the player does. Keep the live simulation running.
+const supplyTypes=['med','bandage','shield_small','shield_large','adrenaline','repair'];
+const inventorySupplies=()=>game.P.slots.reduce((n,item)=>n+(supplyTypes.includes(item?.type)?item.count:0),0);
+for(const rare of [false,true]){
+  if(rare)window.__lc.start();
+  const opened=game.loot.find(l=>l.type==='chest'&&l.rare===rare);
+  assert.ok(opened,rare?'rare chest must spawn':'standard chest must spawn');
+  game.P.x=opened.x;game.P.y=opened.y;
+  for(const e of game.ents.slice(1)){
+    e.x=opened.x<2800?5400:200;e.y=opened.y<2800?5400:200;
+    e.think=99;e.goal=null;e.target=null;
+  }
+  const beforeAmmo=game.P.ammoReserve, beforeSupplies=inventorySupplies();
+  window.__lc.openChest(opened);
+  for(let i=0;i<50;i++)window.__lc.step(1/60);
+  assert.ok(opened.opened);
+  const ammoDrops=game.loot.filter(l=>l.type==='ammo_box'&&l.fromChest);
+  const awardedAmmo=game.P.ammoReserve-beforeAmmo+ammoDrops.reduce((n,l)=>n+l.amount,0);
+  assert.ok(awardedAmmo>=(rare?60:30)&&awardedAmmo<=(rare?96:56),'chest must award ammo within its reward range');
+  const awardedSupplies=inventorySupplies()-beforeSupplies+game.loot.filter(l=>l.fromChest&&supplyTypes.includes(l.type)).reduce((n,l)=>n+(l.count??1),0);
+  assert.ok(awardedSupplies>=(rare?2:1)&&awardedSupplies<=2,'chest must award its guaranteed consumables');
+  // Drops may be just outside the automatic pickup radius; confirm that
+  // collecting the remaining reward credits the player exactly once.
+  for(const drop of ammoDrops)assert.ok(window.__lc.inventory.takeItem(game.P,drop,true),'chest ammo must be collectible');
+  assert.equal(game.P.ammoReserve,beforeAmmo+awardedAmmo,'chest ammo must reach player reserve');
+}
 console.log('Chest supply and reserve integration passed.');
 
 window.__lc.start();
