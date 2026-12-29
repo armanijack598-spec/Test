@@ -20,7 +20,7 @@ export function createSimulationSystem(ctx) {
         const l = ctx.loot[i]; if (ctx.dist(e, l) > 48) continue;
         if(applySupply(e,l.type,ctx.GUNS)){ctx.loot.splice(i,1);continue}
         if (l.type === 'med' && e.meds < 4) { e.meds++; ctx.loot.splice(i, 1); }
-        else if (l.type === 'armor' && e.armor < 100) { e.armor = Math.min(100, e.armor + 50); ctx.loot.splice(i, 1); }
+        else if (l.type === 'armor' && e.armor <= 85) { e.armor = Math.min(100, e.armor + 50); ctx.loot.splice(i, 1); }
       }
       if (Math.hypot(e.x - ctx.zone.x, e.y - ctx.zone.y) > ctx.zone.r) ctx.hurt(e, [2,3,4,6,9,13,18][ctx.zone.phase] * dt);
     }
@@ -47,11 +47,11 @@ export function createSimulationSystem(ctx) {
 export function applySupply(e,type,guns){
   switch(type){
     case 'bandage':
-      if(e.hp>=75)return false;
+      if(e.hp>65)return false;
       e.hp=Math.min(75,e.hp+20);break;
     case 'shield_small':case 'shield_large':case 'repair': {
       const cap=type==='shield_small'?50:100;
-      if(e.armor>=cap || (type==='repair'&&!e.armor))return false;
+      if(cap-e.armor<15 || (type==='repair'&&!e.armor))return false;
       e.armor=Math.min(cap,e.armor+({shield_small:25,shield_large:75,repair:40})[type]);break;
     }
     case 'adrenaline':
