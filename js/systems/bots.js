@@ -4,6 +4,7 @@ export function createBotSystem(ctx) {
   const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
 
   function sight(a, b) {
+    if(ctx.lineClear)return ctx.lineClear(a,b);
     const d = ctx.dist(a, b), n = Math.ceil(d / 20);
     for (let i = 1; i < n; i++) {
       const t = i / n;
@@ -20,7 +21,7 @@ export function createBotSystem(ctx) {
       const d = ctx.dist(e, o);
       if (d < bd && (!hidden(o) || d < 70) && sight(e, o)) { best = o; bd = d; }
     }
-    if (!best && e.hurtT > 0 && e.hurtBy?.hp > 0) best = e.hurtBy;
+    if (!best && e.hurtT > 0 && e.hurtBy?.hp > 0 && ctx.dist(e,e.hurtBy)<430 && sight(e,e.hurtBy) && (!hidden(e.hurtBy)||ctx.dist(e,e.hurtBy)<70)) best = e.hurtBy;
     e.target = best;
     if (Math.random() < .25) e.strafe *= -1;
     const safe = ctx.zone.to || ctx.zone;
@@ -59,6 +60,7 @@ export function createBotSystem(ctx) {
     }
     const w=activeGun(e),spec=w&&ctx.GUNS[w.k];
     let ang = null, sp = 165;
+    if(e.target&&ctx.lineClear&&(!sight(e,e.target)||(hidden(e.target)&&ctx.dist(e,e.target)>=70)))e.target=null;
     const t = e.target;
     if (t && t.hp > 0 && !e.urgent) {
       const d = ctx.dist(e, t), want = Math.atan2(t.y - e.y, t.x - e.x) + Math.sin(ctx.time * 3 + e.kills + e.skill * 20) * (1 - e.skill) * .35;

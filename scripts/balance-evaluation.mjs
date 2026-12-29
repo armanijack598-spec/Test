@@ -45,3 +45,5 @@ for(let i=1;i<=matchCount;i++){
  results.push(row); console.log(JSON.stringify(row));
 }
 console.log(JSON.stringify({matches:results.length,completed:results.filter(r=>r.completed).length,averageSeconds:results.reduce((s,r)=>s+r.seconds,0)/results.length,resupplySpawned:results.reduce((s,r)=>s+r.resupply.spawned,0),resupplyOpened:results.reduce((s,r)=>s+r.resupply.opened,0),vaultsOpened:results.reduce((s,r)=>s+r.vaults.opened,0)}));
+
+assert.ok(results.every(r=>r.completed),"One or more seeded matches failed to finish");

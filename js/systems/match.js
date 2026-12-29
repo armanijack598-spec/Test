@@ -62,9 +62,19 @@ export function createMatchSystem(ctx) {
     for (let i = 0; i < N; i++) {
       let p, tries = 0;
       const district = i === 0 ? DISTRICTS.find(d => d.id === deployment) : i%3!==0 ? DISTRICTS[(i-1-Math.floor(i/3))%DISTRICTS.length] : null;
-      do {
-        p = district ? ctx.world.freeSpotNear(district.x * ctx.W,district.y * ctx.W,490) : ctx.freeSpot();
-      } while ((ctx.ents.some(e => ctx.dist(e, p) < 250)||!clear(p,30)||(district&&Math.hypot(p.x-district.x*ctx.W,p.y-district.y*ctx.W)>490)) && ++tries < 40);
+      const valid=q=>clear(q,30)&&ctx.ents.every(e=>ctx.dist(e,q)>=250)&&(!district||Math.hypot(q.x-district.x*ctx.W,q.y-district.y*ctx.W)<=490);
+      while(tries++<40){
+        const q=district?ctx.world.freeSpotNear(district.x*ctx.W,district.y*ctx.W,490):ctx.freeSpot();
+        if(valid(q)){p=q;break;}
+      }
+      if(!p){
+        // Maintain safe spacing even when the random search is exhausted.
+        for(let y=90;y<ctx.W-90&&!p;y+=50)for(let x=90;x<ctx.W-90;x+=50){
+          if(valid({x,y})){p={x,y};break;}
+        }
+      }
+      if(!p&&i>0)p=spot(q=>ctx.ents.every(e=>ctx.dist(e,q)>=250),30);
+      if(!p)throw new Error('No valid deployment position');
       ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
@@ -79,13 +89,13 @@ export function createMatchSystem(ctx) {
     ctx.zone = { x: ctx.W / 2, y: ctx.W / 2, r: ctx.W * .75, from: null, to: null, phase: 0, t: 60, shrinking: false };
     ctx.state = 'play'; ctx.card.style.display = 'none';
   }
-  function end(win, place) {
+  function end(win, place, draw=false) {
     if (ctx.state !== 'play') return;
     ctx.state = 'over';
-    ctx.title.textContent = win ? 'You won!' : 'Eliminated';
+    ctx.title.textContent = draw ? 'Draw' : win ? 'You won!' : 'Eliminated';
     ctx.msg.textContent = `You placed #${place} of ${N} with ${ctx.P.kills} elimination${ctx.P.kills === 1 ? '' : 's'}.`;
     ctx.go.textContent = 'Play again';
-    ctx.onEnd?.({win,place,seconds:ctx.time,kills:ctx.P.kills});
+    ctx.onEnd?.({win,place,draw,seconds:ctx.time,kills:ctx.P.kills});
     for (const k in ctx.input.sticks) delete ctx.input.sticks[k];
     ctx.input.mouse.down = false;
     ctx.card.style.display = 'flex';

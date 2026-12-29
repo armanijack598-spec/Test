@@ -51,10 +51,14 @@ jobs:
         run: npm test
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Stage public game assets
+        run: |
+          mkdir -p /tmp/last-circle-site
+          cp -r index.html css js assets /tmp/last-circle-site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: /tmp/last-circle-site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

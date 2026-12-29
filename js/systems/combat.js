@@ -2,9 +2,9 @@ import {AMMO_IDS,ammoDrop} from '../config.js';
 import {activeGun,cycleSlot,useSlot,dropSlot,reserveFor} from "./inventory.js";
 export function createCombatSystem(ctx) {
   const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
-  function reload(e) { const w=activeGun(e); if(w&&!e.rel&&reserveFor(e,w)>0&&w.ammo<ctx.GUNS[w.k].mag){e.reloadItem=w;e.rel=ctx.GUNS[w.k].rel;} }
+  function reload(e) { const w=activeGun(e); if(e.hp>0&&!e.heal&&w&&!e.rel&&reserveFor(e,w)>0&&w.ammo<ctx.GUNS[w.k].mag){e.reloadItem=w;e.rel=ctx.GUNS[w.k].rel;} }
   function fire(e, followUp=false) {
-    if(e.cd>0||e.rel>0)return;
+    if(e.hp<=0||e.heal>0||e.cd>0||e.rel>0)return;
     const w=activeGun(e);if(!w)return;
     const s=ctx.GUNS[w.k];
     if (w.ammo <= 0) { reload(e); return; }
@@ -25,7 +25,7 @@ export function createCombatSystem(ctx) {
   function startHeal(e) { const i=e.slots.findIndex(s=>s?.type==="med");if(i>=0&&useSlot(e,i))return;const b=e.slots.findIndex(s=>s?.type==="bandage");if(b>=0)useSlot(e,b); }
   function swap(e,direction=1){cycleSlot(e,direction);}
   function hurt(e, d, by, crit = false) {
-    if (e.hp <= 0) return;
+    if (e.hp <= 0 || !Number.isFinite(d) || d<=0) return;
     const displayedDamage = Math.max(0, Math.round(d));
     if (by && displayedDamage > 0) ctx.fx.push({ x: e.x, y: e.y - e.r - 8, vx: ctx.rnd(-10, 10), vy: -34, t: .9, col: crit ? '#ffe66d' : '#fff2a8', damageText: crit ? `CRIT ${displayedDamage}` : String(displayedDamage) });
     if (by) { const a = Math.min(e.armor, d * .6); e.armor -= a; d -= a; e.hurtBy = by; e.hurtT = 3; }
@@ -33,15 +33,13 @@ export function createCombatSystem(ctx) {
     if (e.hp <= 0) {
       e.hp = 0; if (by) by.kills++;
       ctx.feed.unshift({ s: by ? `${by.name} → ${e.name}` : `${e.name} lost to the storm`, t: 5 }); ctx.feed.length = Math.min(ctx.feed.length, 4);
-      for(let i=0;i<e.slots.length;i++){const a=i*Math.PI*2/e.slots.length;dropSlot(e,i,ctx.loot,e.x+Math.cos(a)*24,e.y+Math.sin(a)*24);}
+      for(let i=0;i<e.slots.length;i++){const a=i*Math.PI*2/e.slots.length,p={x:e.x+Math.cos(a)*24,y:e.y+Math.sin(a)*24};const q=ctx.dropPoint?.(e,p)??p;dropSlot(e,i,ctx.loot,q.x,q.y);}
       for(const id of AMMO_IDS)if(e.ammoReserve[id]>0){ctx.loot.push({x:e.x,y:e.y,...ammoDrop(id,e.ammoReserve[id])});e.ammoReserve[id]=0;}
       for (let i = 0; i < 18; i++) ctx.fx.push({ x: e.x, y: e.y, vx: ctx.rnd(-160, 160), vy: ctx.rnd(-160, 160), t: .6, col: e.col });
-      const alive = ctx.ents.filter(o => o.hp > 0);
-      if (e === ctx.P) ctx.end(false, alive.length + 1); else if (alive.length === 1 && alive[0] === ctx.P) ctx.end(true, 1);
     }
   }
   function explode(b) {
-    for (const e of ctx.ents) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (e !== b.own && e.hp > 0 && d < b.boom && !(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false)) hurt(e, b.dmg * (1 - d / b.boom * .6), b.own, b.crit); }
+    for (const e of ctx.ents) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (e !== b.own && e.hp > 0 && d < b.boom && ctx.lineClear?.(b,e)!==false && !(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false)) hurt(e, b.dmg * (1 - d / b.boom * .6), b.own, b.crit); }
     for (let i = 0; i < 30; i++) ctx.fx.push({ x: b.x, y: b.y, vx: ctx.rnd(-280, 280), vy: ctx.rnd(-280, 280), t: ctx.rnd(.15, .4), col: i % 2 ? '#ffb13d' : '#ff5a36' });
   }
   return { HEAL, reload, fire, startHeal, swap, hurt, explode };

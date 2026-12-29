@@ -3,6 +3,7 @@ export function createSpawnMenu(ctx) {
   if(!ctx.wrap||typeof document.createElement!=="function")return{toggle(){},close(){},items:[]};
   const trigger=document.createElement("button");
   trigger.id="spawn-toggle";trigger.type="button";trigger.textContent="DEV";trigger.setAttribute("aria-label","Open developer spawn menu");
+  trigger.hidden=true;
   ctx.wrap.appendChild(trigger);
   const root=document.createElement("section");
   root.id="spawn-menu";
@@ -30,15 +31,16 @@ export function createSpawnMenu(ctx) {
     const q=search.value.trim().toLowerCase();
     grid.innerHTML="";
     const visible=items.filter(item=>(category==="All"||item.category===category)&&(!q||item.label.toLowerCase().includes(q)||item.id?.toLowerCase().includes(q)));
-    for(const item of visible){const b=document.createElement("button");b.type="button";b.className="spawn-item";b.textContent=item.label;b.addEventListener("click",()=>{if(ctx.state==="play"&&ctx.P)item.run()});grid.appendChild(b)}
+    for(const item of visible){const b=document.createElement("button");b.type="button";b.className="spawn-item";b.textContent=item.label;b.addEventListener("click",()=>{if(ctx.allowed?.()&&ctx.state==="play"&&ctx.P)item.run()});grid.appendChild(b)}
     if(!visible.length){const p=document.createElement("p");p.textContent="No matching items.";grid.appendChild(p)}
   }
   function close(){root.classList.remove("open")}
-  function toggle(force){if(ctx.state!=="play")return;const open=typeof force==="boolean"?force:!root.classList.contains("open");root.classList.toggle("open",open);if(open){search.focus();render()}}
+  function toggle(force){if(!ctx.allowed?.()||ctx.state!=="play")return;const open=typeof force==="boolean"?force:!root.classList.contains("open");root.classList.toggle("open",open);if(open){search.focus();render()}}
   root.querySelector(".spawn-close").addEventListener("click",close);
   trigger.addEventListener("click",()=>toggle());
   search.addEventListener("input",render);
   render();
-  return {toggle,close,root,trigger,items};
+  function setEnabled(enabled){trigger.hidden=!enabled;if(!enabled)close();}
+  return {toggle,close,setEnabled,root,trigger,items};
 }
 

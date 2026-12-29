@@ -136,3 +136,5 @@ button{font:inherit;font-weight:700;font-size:1.1rem;background:var(--hot);color
 .ammo-families .ammo-family{display:flex;align-items:center;justify-content:space-between;gap:4px}.ammo-drop{width:auto;margin:0;padding:3px 5px;min-height:24px;background:#35584a;color:#e5efe7;font-size:.65rem}.ammo-drop:disabled{opacity:.35}
 
 @media(max-width:420px){.ammo-families .ammo-family{white-space:normal;flex-wrap:wrap}.ammo-drop{min-height:28px}.inv-reserve img{width:32px;height:32px}}
+
+#spawn-toggle[hidden]{display:none}

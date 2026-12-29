@@ -1,5 +1,5 @@
 export function bootGame(ctx) {
-  let halted = false;
+  let halted = false,accumulator=0;
   function reportError(error) {
     halted = true;
     const detail = error?.stack || error?.message || String(error);
@@ -11,7 +11,7 @@ export function bootGame(ctx) {
   }
   const begin=e=>{
     e.target.blur();
-    try { halted = false; ctx.newGame(); }
+    try { halted = false; accumulator=0; last=performance.now(); ctx.newGame(); }
     catch (error) { reportError(error); }
   };
   ctx.go.addEventListener('click',begin);
@@ -22,10 +22,14 @@ export function bootGame(ctx) {
   function loop(now) {
     try {
       if (!halted) {
-        const dt = Math.min(.033, Math.max(0, (now - last) / 1000));
+        const elapsed = Math.max(0,(now-last)/1000);
         last = now;
         if (ctx.state !== 'menu') {
-          if (ctx.state === 'play' || ctx.state === 'spectate') ctx.update(dt);
+          // Catch up ordinary slow frames. A suspended tab pauses rather
+          // than simulating an unbounded backlog on return.
+          if(elapsed>.25)accumulator=0;else accumulator+=elapsed;
+          while(accumulator>=1/60&&(ctx.state==='play'||ctx.state==='spectate')){ctx.update(1/60);accumulator-=1/60;}
+          if(ctx.state!=='play'&&ctx.state!=='spectate')accumulator=0;
           ctx.draw();
         }
       }

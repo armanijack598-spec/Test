@@ -284,3 +284,19 @@ assert.ok(use,'selected consumable has its own use action');
 use.act();assert.equal(game.P.hp,60);assert.equal(game.P.slots[2].count,1);
 assert.ok(!window.__lc.inventoryUI.open,'hotbar selection does not open inventory');
 console.log('Hotbar tap-to-select and explicit consumable use passed.');
+
+// Practice matches use the same simulation but never change career totals.
+elements['practice-mode']={checked:true};
+const matchesBefore=window.__lc.profile.data.matches,xpBefore=window.__lc.profile.data.xp;
+window.__lc.start();
+game.zone.r=1;game.zone.x=0;game.zone.y=0;game.P.hp=.001;
+window.__lc.step(1/30);
+assert.equal(game.state,'over');
+assert.equal(window.__lc.profile.data.matches,matchesBefore);
+assert.equal(window.__lc.profile.data.xp,xpBefore);
+elements['practice-mode'].checked=false;
+window.__lc.start();
+game.zone.r=1;game.zone.x=0;game.zone.y=0;game.P.hp=.001;
+window.__lc.step(1/30);
+assert.equal(window.__lc.profile.data.matches,matchesBefore+1);
+console.log('Practice mode progression isolation passed.');

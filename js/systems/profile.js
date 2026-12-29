@@ -34,7 +34,7 @@ export const COSMETICS=Object.freeze([
 export const TIERS=Object.freeze([150,350,650,1000,1450,2000,2650,3400,4250,5200,6250,7400,8650,10000,11450,13000,14700,16500].map((xp,i)=>({level:i+1,xp,cosmetic:COSMETICS.find(c=>c.tier===i+1).id})));
 const STORAGE_KEY='last-circle-profile-v1';
 const starters=COSMETICS.filter(c=>c.source==='starter').map(c=>c.id);
-const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null,eliminations:0,seconds:0,streak:0,bestStreak:0,history:[],settings:{autoPickupWeapons:false}});
+const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null,eliminations:0,seconds:0,streak:0,bestStreak:0,history:[],receipts:[],settings:{autoPickupWeapons:false}});
 const num=v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0;
 export function createProfile(storage){
   let p=newProfile();
@@ -47,6 +47,7 @@ export function createProfile(storage){
       p.owned=[...new Set([...starters,...(Array.isArray(saved.owned)?saved.owned.filter(id=>COSMETICS.some(c=>c.id===id)):[])])];
       if(p.owned.includes(saved.equipped))p.equipped=saved.equipped;
       p.settings.autoPickupWeapons=saved.settings?.autoPickupWeapons===true;
+      p.receipts=Array.isArray(saved.receipts)?[...new Set(saved.receipts.filter(id=>typeof id==='string'&&id.length<=96))].slice(0,128):[];
       p.history=Array.isArray(saved.history)?saved.history.filter(r=>Number.isInteger(r.place)&&r.place>=1&&r.place<=30).slice(0,10).map(r=>({place:r.place,kills:num(r.kills),seconds:num(r.seconds),xp:num(r.xp),tokens:num(r.tokens)})):[];
 
     }
@@ -54,7 +55,10 @@ export function createProfile(storage){
   function unlockTiers(){for(const t of TIERS)if(p.xp>=t.xp&&!p.owned.includes(t.cosmetic))p.owned.push(t.cosmetic);}
   function save(){try{storage?.setItem(STORAGE_KEY,JSON.stringify(p));}catch{}}
   unlockTiers();
-  function award({place,win,seconds,kills}){
+  function award({place,win,seconds=0,kills=0,matchId}){
+    const validId=matchId===undefined||(typeof matchId==='string'&&matchId.length>0&&matchId.length<=96);
+    if(!validId||!Number.isInteger(place)||place<1||place>30||typeof win!=='boolean'||win!==(place===1)||!Number.isFinite(seconds)||seconds<0||!Number.isSafeInteger(kills)||kills<0||kills>29||p.receipts.includes(matchId))return {xp:0,tokens:0};
+    if(matchId!==undefined){p.receipts.unshift(matchId);p.receipts=p.receipts.slice(0,128);}
     // Fixed rewards for completed solo matches. No paid track, random rewards or external currency.
     const xp=100+(place<=10?50:0)+(win?50:0),tokens=30+(place<=10?15:0)+(win?15:0);
     p.matches++;if(win)p.wins++;if(place<=10)p.top10++;
