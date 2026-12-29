@@ -118,7 +118,7 @@ function playCue(kind){
 }
 ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
-function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;match.start(deployment);playCue('deploy');}
+function newGame(deployment = ui('deployment')?.value || 'random', skin = ui('explorer-skin')?.checked ? 'explorer' : 'classic'){evaluationMode=false;match.start(deployment,skin);playCue('deploy');}
 function showResults(){
   state='over'; card.style.display='flex';
   if(ui('watch-controls'))ui('watch-controls').hidden=true;

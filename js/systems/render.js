@@ -21,9 +21,11 @@ export function createRenderer(ctx) {
     const g=ctx.g,image=sprites.get(kind);
     if(image?.complete && image.naturalWidth){
       const size=['bush','tree'].includes(kind)?w:Math.min(w,h);
+      const ratio=image.naturalWidth/(image.naturalHeight||image.naturalWidth);
+      const iw=size*Math.min(1,ratio),ih=size*Math.min(1,1/ratio);
       g.save();
       if(kind==='rareChest'){g.shadowColor='#ffbc36';g.shadowBlur=12}
-      g.drawImage(image,x-size/2,y-size/2,size,size);
+      g.drawImage(image,x-iw/2,y-ih/2,iw,ih);
       g.restore();
       return;
     }
@@ -67,7 +69,9 @@ export function createRenderer(ctx) {
     if(ground)g.scale(1.1,1.1);
     else g.translate(key==='pistol'?14:11,0);
     if(image?.complete && image.naturalWidth){
-      g.drawImage(image,-w/2,-w/2,w,w);
+      const ratio=image.naturalWidth/(image.naturalHeight||image.naturalWidth);
+      const iw=w*Math.min(1,ratio),ih=w*Math.min(1,1/ratio);
+      g.drawImage(image,-iw/2,-ih/2,iw,ih);
     }else{
       g.fillStyle='#242535';g.fillRect(-w*.35,-4,w*.75,7);
       g.fillStyle='#abbaca';g.fillRect(-w*.35,-4,w*.75,2);
@@ -153,7 +157,7 @@ export function createRenderer(ctx) {
     circ(e.x+3,e.y+5,r+1,'#142d3059');
     g.save();g.translate(e.x,e.y);g.rotate(e.a);
     const body=sprites.get('explorer');
-    if(body?.complete&&body.naturalWidth){
+    if(e.skin==='explorer'&&body?.complete&&body.naturalWidth){
       circ(0,0,r+1.5,player?'#f1d484aa':e.col);
       circ(0,0,r-1,'#23352f');
       const sway=moving?Math.sin(ctx.time*15+e.x*.03):Math.sin(ctx.time*3)*.18;

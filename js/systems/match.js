@@ -12,7 +12,7 @@ export const DISTRICTS = [
 ];
 
 export function createMatchSystem(ctx) {
-  function start(deployment = "random") {
+  function start(deployment = "random", skin = "classic") {
     ctx.world.reset();
     ctx.buildings = []; ctx.bushes = []; ctx.loot = []; ctx.shots = []; ctx.fx = []; ctx.feed = []; ctx.time = 0;
     // Houses with doorways, then loose crates.
@@ -49,7 +49,7 @@ export function createMatchSystem(ctx) {
       ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
-    ctx.P = ctx.ents[0]; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
+    ctx.P = ctx.ents[0]; ctx.P.skin=skin==="explorer"?"explorer":"classic"; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
     ctx.input.lock = null;
     for (const k in ctx.input.keys) delete ctx.input.keys[k];
     for (const k in ctx.input.sticks) delete ctx.input.sticks[k];

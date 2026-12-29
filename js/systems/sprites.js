@@ -11,4 +11,7 @@ export const SUPPLY_SPRITES=Object.freeze(['med','armor','grenade','bandage','sh
 export const TERRAIN_SPRITES=Object.freeze(['terrain','wood_floor','stone_floor']);
 export const SPRITE_IDS=Object.freeze([...Object.keys(WEAPON_WIDTHS),...SUPPLY_SPRITES,...PROP_SPRITES,...TERRAIN_SPRITES]);
 export const weaponSprite=k=>GUNS[k]?.model||k;
-export const spritePath=id=>'./assets/sprites/'+id+'.png?v=art2';
+// Original artwork is preserved byte-for-byte; the selected illustrated assets coexist.
+export const ILLUSTRATED_SPRITES=Object.freeze(['bandage','shield_small','shield_large','repair','frostbite','tree','rock','explorer',...TERRAIN_SPRITES]);
+export const CLASSIC_SPRITES=Object.freeze(SPRITE_IDS.filter(id=>!ILLUSTRATED_SPRITES.includes(id)));
+export const spritePath=id=>'./assets/sprites/'+id+'.png?v=hybrid1';

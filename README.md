@@ -16,10 +16,10 @@ This project is the original Last Circle game, retaining its original canvas pre
 - Every chest awards a consumable and ammo alongside its gun loot; floor consumables and ammo boxes are less common. The inspection panel displays actual item stats and scripted effects.
 
 ## Art pipeline
-- Original illustrated assets generated for Last Circle; individual 192 × 192 transparent sprites and compact repeating ground/floor textures.
+- Hybrid art: original bold-outline weapon models, chests, crates, bushes and most supply icons alongside selected illustrated bandages, shield vials, repair kit, Frostbite, trees, rocks and repeating ground/floor textures. Original PNG files retain their exact dimensions; newer sprites are 192 × 192 transparent PNGs.
 - `js/systems/sprites.js` is the single mapping and preload manifest. Standard rarity variants reuse their base sprite; exotic items have separate artwork.
-- Props, stockade floors, and the explorer use the new artwork without altering arena collision or match rules. The explorer uses a procedural gait and idle sway.
-- `scripts/sprite-test.mjs` validates every registered file, all weapon/supply mappings, unique content, sprite bounds, transparent edges and visible pixels.
+- Classic character rendering is the default; the illustrated explorer is an optional lobby skin. The newer terrain and floor art stays, with no changes to arena collision or match rules. Both character looks retain their procedural movement effects.
+- `scripts/sprite-test.mjs` validates every registered file, all weapon/supply mappings, unique content, sprite bounds, transparency and visible pixels.
 
 ## Project layout
 
