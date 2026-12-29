@@ -185,7 +185,16 @@ export function createRenderer(ctx) {
   }
   function naturalGround(n){
     const g=ctx.g,{x,y,rx,ry,kind}=n;g.fillStyle=kind==='ridge'?'#a6977a':kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(x,y,rx,ry,.16,0,Math.PI*2);g.fill();
-    g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();meadowFlowers(n);
+    g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();
+    // A small pond gives the grassbank a readable landmark without changing collision.
+    if(kind==='grassbank'){
+      g.save();g.translate(x+rx*.08,y-ry*.03);g.rotate(-.16);
+      g.fillStyle='#c5b078';g.beginPath();g.ellipse(0,0,rx*.46,ry*.31,0,0,Math.PI*2);g.fill();
+      g.fillStyle='#56b9d2';g.beginPath();g.ellipse(0,-3,rx*.39,ry*.25,0,0,Math.PI*2);g.fill();
+      g.fillStyle='#b2e8e4';g.globalAlpha=.7;g.beginPath();g.ellipse(-rx*.08,-ry*.07,rx*.16,5,0,0,Math.PI*2);g.fill();
+      g.restore();
+    }
+    meadowFlowers(n);
   }
   function districtGround(g,d,ox,oy,k){
     const palette={grove:'#a4c875',gardens:'#b2d47d',works:'#b7c7bd',yards:'#b7bdb4',crossing:'#dfc99b',station:'#dac6a1',basin:'#efd08d',quarry:'#c7b69a',relay:'#c4d5d6'};
@@ -245,6 +254,31 @@ export function createRenderer(ctx) {
         const px=x+w/2+side*w*.29-12,py=y+h*.22;
         rect(px,py,24,12,'#d7b963',2);
         for(let i=3;i<22;i+=6)rect(px+i,py+2,2,8,'#58635e',0);
+      }
+    }
+    // Compact furniture silhouettes read as props while keeping the doorway lanes clear.
+    if(style==='cabin'||style==='adobe'){
+      rect(x+w*.16,y+h*.18,w*.25,13,'#76513c',3);
+      rect(x+w*.18,y+h*.12,w*.21,8,'#e7c48b',3);
+      rect(x+w*.62,y+h*.65,w*.21,13,'#885a3d',4);
+      rect(x+w*.65,y+h*.68,w*.15,4,'#d8b276',2);
+    }else if(style==='market'){
+      for(const side of [-1,1]){
+        const px=x+w/2+side*w*.31-15,py=y+h*.31;
+        rect(px,py,30,25,side<0?'#df9c55':'#76aeb0',4);
+        rect(px+4,py+4,22,4,'#f3d59c',2);
+      }
+    }else if(style==='station'||style==='warehouse'){
+      for(const side of [-1,1]){
+        const px=x+w/2+side*w*.31-20,py=y+h*.2;
+        rect(px,py,40,14,'#7b6349',3);
+        for(let i=5;i<36;i+=10)rect(px+i,py+3,5,8,'#d0a960',1);
+      }
+    }else if(style==='glasshouse'){
+      for(const side of [-1,1]){
+        const px=x+w/2+side*w*.31-11,py=y+h*.24;
+        rect(px,py,22,34,'#8caa62',8);
+        for(let i=0;i<3;i++)circ(px+5+i*6,py+10+(i%2)*12,3,'#f5e8a8');
       }
     }
   }
