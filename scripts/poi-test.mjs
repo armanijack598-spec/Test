@@ -3,6 +3,7 @@ import {DISTRICTS,buildPOILayout,districtAt} from '../js/systems/pois.js';
 import {createMatchSystem} from '../js/systems/match.js';
 import {createWorld} from '../js/systems/world.js';
 import {W,N} from '../js/config.js';
+import {buildGroundDecor} from '../js/systems/render.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const raw=createWorld(W), buildings=[], bushes=[];
 const layout=buildPOILayout({W,addWall:raw.addWall,buildings,bushes});
@@ -18,6 +19,21 @@ for(const d of DISTRICTS){
  assert.ok(layout.spawnAnchors.find(a=>a.poi===d.id&&!raw.hitsWall(a.x,a.y,30)));
 }
 for(const a of layout.lootAnchors)assert.ok(!raw.hitsWall(a.x,a.y,25),JSON.stringify(a));
+// Environmental art must remain stable between frames and clear of navigable
+// building interiors, roads, interactive cover and loot anchors.
+const decorationContext={buildings,walls:raw.walls,bushes};
+const geometryBefore=JSON.stringify({layout,buildings,walls:raw.walls,bushes});
+const decoration=buildGroundDecor(layout,decorationContext);
+assert.deepEqual(buildGroundDecor(layout,decorationContext),decoration,'ground decoration must be deterministic');
+assert.equal(JSON.stringify({layout,buildings,walls:raw.walls,bushes}),geometryBefore,'decoration must not modify collision geometry');
+for(const d of DISTRICTS)assert.ok(decoration.filter(p=>p.region===d.id).length>=20,'missing district vegetation: '+d.name);
+assert.ok(new Set(decoration.map(p=>p.kind)).size>=6,'distinct terrain decoration');
+for(const p of decoration){
+ assert.ok(![...layout.roads,...layout.props,...buildings,...raw.walls].some(b=>p.x+p.r+7>b.x&&p.x-p.r-7<b.x+b.w&&p.y+p.r+7>b.y&&p.y-p.r-7<b.y+b.h),'decoration overlaps a road, room or solid prop');
+ assert.ok(layout.lootAnchors.every(a=>dist(a,p)>=p.r+40),'decoration overlaps a loot anchor');
+ assert.ok(bushes.every(b=>dist(b,p)>=p.r+b.r),'decoration overlaps existing concealment');
+}
+console.log('District vegetation passed: '+decoration.length+' deterministic, non-blocking ground clusters.');
 // Confirm all room centers and each POI are part of the same traversable terrain.
 // 20-unit samples are conservative for 16-unit player collision and 88-unit doors.
 const step=20,n=Math.floor(W/step),seen=new Uint8Array(n*n),queue=[];
