@@ -33,15 +33,30 @@ export function createRenderer(ctx) {
       g.save();g.translate(x,y);
       g.fillStyle='#76502f';g.strokeStyle='#392719';g.lineWidth=4;
       g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);
-      g.strokeStyle='#c18a4b';g.lineWidth=5;
+      for(let i=0;i<4;i++){
+        g.fillStyle=i%2?'#925534':'#a86739';
+        g.fillRect(-w/2+i*w/4+1,-h/2+2,w/4-2,h-4);
+      }
+      g.strokeStyle='#efb568';g.lineWidth=4;g.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
+      for(const dx of [-1,1])for(const dy of [-1,1]){
+        g.fillStyle='#432f28';g.fillRect(dx*(w/2-4)-1,dy*(h/2-4)-1,3,3);
+      }
+      g.strokeStyle='#db934c';g.lineWidth=5;
       g.beginPath();g.moveTo(-w/2+5,-h/2+5);g.lineTo(w/2-5,h/2-5);g.moveTo(w/2-5,-h/2+5);g.lineTo(-w/2+5,h/2-5);g.stroke();
       g.restore();return;
     }
     if(kind==='bush'){
       g.save();g.translate(x,y);
       g.fillStyle='rgba(25,55,29,.28)';g.beginPath();g.ellipse(3,h*.12,w*.52,h*.38,0,0,Math.PI*2);g.fill();
-      for(const [ox,oy,rx,ry,color] of [[-.22,-.05,.34,.34,'#416d38'],[.16,-.12,.36,.39,'#5c873f'],[0,.12,.38,.32,'#73994c'],[.28,.08,.25,.27,'#527b39']]){
-        g.fillStyle=color;g.beginPath();g.ellipse(ox*w,oy*h,rx*w,ry*h,0,0,Math.PI*2);g.fill();
+      for(let i=0;i<15;i++){
+        const a=i*2.4+x,ring=i<9?.32:.16;
+        const px=Math.cos(a)*w*ring,py=Math.sin(a)*h*ring;
+        g.fillStyle=i<9?'#28553a':'#448242';
+        g.beginPath();g.ellipse(px,py,w*.19,h*.2,a,0,Math.PI*2);g.fill();
+        g.fillStyle=i<9?'#407844':'#70a94b';
+        g.beginPath();g.ellipse(px-2,py-4,w*.16,h*.14,a,0,Math.PI*2);g.fill();
+        g.fillStyle=i<9?'#659a4c':'#a3c959';
+        g.beginPath();g.ellipse(px-4,py-7,w*.067,h*.03,a,0,Math.PI*2);g.fill();
       }
       g.restore();
     }
@@ -94,7 +109,7 @@ export function createRenderer(ctx) {
     const frame=weapons[key],g=ctx.g;
     g.save();g.translate(x,y);g.rotate(angle);
     if(ground)g.scale(1.1,1.1);
-    else g.translate(7,0);
+    else g.translate(key==='pistol'?14:11,0);
     if(frame&&spriteAtlas?.complete&&spriteAtlas.naturalWidth){
       const [sx,sy,sw,sh,w,tilt]=frame,h=w*sh/sw;
       g.rotate(tilt);
@@ -130,6 +145,77 @@ export function createRenderer(ctx) {
     g.restore();
   }
   const circ=ctx.circ, rect=ctx.rect, text=ctx.text;
+  // Bake the grass once. A separate seed keeps decoration out of match RNG.
+  let meadow;
+  function terrain(g,size){
+    if(meadow===undefined){
+      meadow=null;
+      const tile=globalThis.document?.createElement?.('canvas');
+      if(tile?.getContext && g.createPattern){
+        tile.width=tile.height=640;
+        const t=tile.getContext('2d');
+        let seed=572;
+        const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+        t.fillStyle='#709c61';t.fillRect(0,0,640,640);
+        for(let i=0;i<240;i++){
+          const x=rand()*640,y=rand()*640,r=20+rand()*64;
+          t.fillStyle=i%2?'#285e4713':'#dae67c16';
+          for(const dx of [0,x<320?640:-640])for(const dy of [0,y<320?640:-640]){
+            t.beginPath();t.ellipse(x+dx,y+dy,r,r*.58,0,0,Math.PI*2);t.fill();
+          }
+        }
+        for(let i=0;i<360;i++){
+          const x=8+rand()*624,y=8+rand()*624;
+          t.fillStyle=i%4?'#31583b50':'#d4eb8e80';
+          t.beginPath();t.moveTo(x-5,y-3);t.lineTo(x-1,y-1);t.lineTo(x,y-6);
+          t.lineTo(x+1,y-1);t.lineTo(x+5,y-4);t.lineTo(x+2,y+1);t.lineTo(x-2,y+1);t.fill();
+          if(i%21===0){t.fillStyle='#ffe19b';t.fillRect(x-4,y-5,3,3);t.fillRect(x+3,y-7,2,2)}
+        }
+        meadow=g.createPattern(tile,'repeat');
+      }
+    }
+    g.fillStyle=meadow||'#709c61';g.fillRect(0,0,size,size);
+  }
+  function pickup(l,time){
+    const {x,y,gun}=l,color=ctx.GUNS[gun.k].col;
+    const lift=2*Math.sin(time*3+x);
+    circ(x,y,24,'#162c38');
+    const g=ctx.g;
+    g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    circ(x,y,21,'#b4c6bb');
+    g.save();g.globalAlpha=.3;circ(x,y,20,color);g.restore();
+    rect(x-7,y+19,14,4,color,2);
+    gunModel(gun,x,y+lift,-.32,true);
+  }
+  function fighter(e,player){
+    const g=ctx.g,r=e.r;
+    circ(e.x+3,e.y+5,r+1,'#142d3059');
+    g.save();g.translate(e.x,e.y);g.rotate(e.a);
+    circ(0,0,r,e.col);g.strokeStyle=player?'#fff9df':'#16292d';g.lineWidth=2.5;g.stroke();
+    circ(-4,0,r*.75,'#18283199');
+    circ(-5,0,r*.62,'#324152');
+    circ(-7,-2,r*.42,'#536478');
+    rect(-3,-6,5,12,'#192637',2);
+    rect(-2,-5,2,8,player?'#7ceafa':'#ffc073',1);
+    for(const side of [-1,1]){
+      const x=side===1?10:16;
+      circ(x,side*6,5,'#192736');circ(x,side*6,3.5,'#d99a69');
+    }
+    g.restore();
+    gunModel(e.guns[e.cur],e.x,e.y,e.a,false);
+  }
+  function wall(w){
+    const {x,y,w:width,h}=w;
+    rect(x+4,y+6,width,h,'#1d322e55',3);
+    if(w.crate){drawAtlasItem('crate',x+width/2,y+h/2,width,h);return}
+    rect(x,y,width,h,'#273540',2);
+    rect(x+2,y+2,width-4,h-5,'#84919a',2);
+    rect(x+2,y+2,width-4,2,'#c7d0ce',1);
+    for(let i=32;i<Math.max(width,h)-5;i+=32){
+      if(width>h)rect(x+i,y+1,2,h-3,'#475866',0);
+      else rect(x+1,y+i,width-2,2,'#475866',0);
+    }
+  }
 function draw(){
  const {g,dpr,W_,H_,P,cam,scale,time,state,ents,loot,shots,fx,feed,zone,bushes,walls,lock,sticks,autoAim,GUNS,ZR,HEAL,W,TAU,dist,hidden,toggleAim,nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap}=ctx;
  let zoom=ctx.zoom;
@@ -138,30 +224,26 @@ function draw(){
  const want=scale*(P.guns[P.cur].k==='sniper'?.72:1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
  const vw=W_/2/zoom+80,vh=H_/2/zoom+80,seen=(x,y,m=0)=>Math.abs(x-cam.x)<vw+m&&Math.abs(y-cam.y)<vh+m;
  g.save();g.translate(W_/2,H_/2);g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
- g.fillStyle='#6f9a55';g.fillRect(0,0,W,W);
- g.strokeStyle='rgba(0,0,0,.07)';g.lineWidth=2;g.beginPath();for(let i=0;i<=W;i+=140){g.moveTo(i,0);g.lineTo(i,W);g.moveTo(0,i);g.lineTo(W,i)}g.stroke();
+ terrain(g,W);
  for(const l of loot){
   if(!seen(l.x,l.y))continue;
-  circ(l.x,l.y,15,'rgba(0,0,0,.25)');
+  if(l.type==='gun'){pickup(l,time);continue}
+  circ(l.x+2,l.y+5,15,'#142a3255');
   if(l.type==='chest'){chestModel(l)}
-  else if(l.type==='gun'){rect(l.x-11,l.y+13,22,3,GUNS[l.gun.k].col,1);gunModel(l.gun,l.x,l.y,-.18,true)}
   else if(l.type==='med'){itemModel('med',l.x,l.y)}
   else if(l.type==='armor'){itemModel('armor',l.x,l.y)}
   else if(l.type==='grenade'){itemModel('grenade',l.x,l.y)}
  }
  for(const e of ents){
   if(e.hp<=0||(e!==P&&hidden(e)&&dist(e,P)>70))continue;
-  circ(e.x+3,e.y+5,e.r,'rgba(0,0,0,.25)');
-  // Draw the entity body first, then exactly one active weapon model above it.
-  circ(e.x,e.y,e.r,e.col);g.strokeStyle=e===P?'#fff':'#14201c';g.lineWidth=3;g.stroke();
-  gunModel(e.guns[e.cur],e.x,e.y,e.a,false);
+  fighter(e,e===P);
   if(e!==P){text(e.name,e.x,e.y-34,12,'#fff','center');rect(e.x-18,e.y-25,36,5,'#14201c',2);rect(e.x-18,e.y-25,36*e.hp/100,5,e.armor>0?'#6fb2ff':'#8ee36b',2)}
  }
  if(lock&&lock.hp>0&&P.hp>0){g.strokeStyle='#ff5a36';g.lineWidth=3;g.beginPath();g.arc(lock.x,lock.y,25,0,TAU);for(let i=0;i<4;i++){const a=i*TAU/4,c=Math.cos(a),n=Math.sin(a);g.moveTo(lock.x+c*19,lock.y+n*19);g.lineTo(lock.x+c*33,lock.y+n*33)}g.stroke()}
  for(const b of shots)bulletModel(b);
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else circ(f.x,f.y,4,f.col)}
  for(const b of bushes){if(!seen(b.x,b.y))continue;const a=dist(b,P)<b.r?.58:1;g.save();g.globalAlpha=a;drawAtlasItem('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
- for(const w of walls){if(!seen(w.x,w.y,240))continue;if(w.crate){drawAtlasItem('crate',w.x+w.w/2,w.y+w.h/2,w.w,w.h)}else rect(w.x,w.y,w.w,w.h,'#4b4f55',3)}
+ for(const w of walls)if(seen(w.x,w.y,260))wall(w);
  g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(cam.x-3000,cam.y-3000,6000,6000);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill();
  g.strokeStyle='#c9b3ff';g.lineWidth=5;g.beginPath();g.arc(zone.x,zone.y,zone.r,0,TAU);g.stroke();
  if(zone.to){g.setLineDash([14,12]);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(zone.to.x,zone.to.y,zone.to.r,0,TAU);g.stroke();g.setLineDash([])}
@@ -192,3 +274,4 @@ function hud(){
 }
   return { draw, get buttons(){return buttons;} };
 }
+
