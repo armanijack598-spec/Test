@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/balance-evaluation.yml'
+      - 'scripts/balance-evaluation.mjs'
   workflow_dispatch:
 jobs:
   evaluate:
