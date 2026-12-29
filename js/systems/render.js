@@ -212,6 +212,28 @@ export function createRenderer(ctx) {
     }else for(let i=16;i<w-6;i+=28)rect(x+i,y+5,2,h-10,'#f0ead4',0);
     g.restore();
   }
+  // Painted interior details are cosmetic and never imply solid collision.
+  function roomDetails(b){
+    const {x,y,w,h,style}=b,g=ctx.g;
+    const palette={cabin:['#a77548','#e6bd83'],adobe:['#bd7951','#f5d49b'],utility:['#657f88','#b9d5d6'],warehouse:['#71818b','#c5c9bd'],glasshouse:['#699d60','#c1d98c'],market:['#c47f57','#f4d3a0'],station:['#788d9d','#d5c7a3'],lab:['#5899ac','#c5e7e7']};
+    const [dark,light]=palette[style]||palette.cabin;
+    // Flat rugs, tile inlays and painted service zones keep doorways readable.
+    const rw=Math.min(64,w*.22),rh=Math.min(46,h*.22);
+    for(const side of [-1,1]){
+      const px=x+w/2+side*w*.27-rw/2,py=y+h/2-rh/2;
+      rect(px,py,rw,rh,dark,5);rect(px+4,py+4,rw-8,rh-8,light,3);
+      g.save();g.globalAlpha=.55;
+      for(let i=9;i<rw-6;i+=10)rect(px+i,py+7,2,rh-14,dark,1);
+      g.restore();
+    }
+    if(style==='lab'||style==='utility'||style==='warehouse'){
+      for(const side of [-1,1]){
+        const px=x+w/2+side*w*.29-12,py=y+h*.22;
+        rect(px,py,24,12,'#d7b963',2);
+        for(let i=3;i<22;i+=6)rect(px+i,py+2,2,8,'#58635e',0);
+      }
+    }
+  }
   function roomFloor(b){
     const {x,y,w,h,style}=b,g=ctx.g,color=floors[style]||b.color;
     rect(x+5,y+7,w,h,'#233a3377',4);rect(x,y,w,h,'#35463f',2);
@@ -231,6 +253,7 @@ export function createRenderer(ctx) {
     }else if(style==='lab'){
       rect(x+27,y+27,w-54,4,'#6aa9bc',1);rect(x+27,y+h-31,w-54,4,'#6aa9bc',1);
     }
+    roomDetails(b);
   }
   function landmark(w){
     const {x,y,w:ww,h,kind,col}=w,g=ctx.g;
