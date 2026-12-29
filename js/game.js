@@ -53,11 +53,11 @@ const {circ,rect,text}=createCanvasTools(g,TAU);
 renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
 const {gun,pickGun,rarityPick,rarityGun}=createLootTools(GUNS,RARITIES,ODDS,rnd);
 let chests=[],activeChest=null,openingChest=null;
-function addChests(){chests=[];for(let i=0;i<78;i++){const p=freeSpot();const c={...p,type:'chest',rare:false,opened:false};chests.push(c);loot.push(c)}const p=freeSpot();const c={...p,type:'chest',rare:true,opened:false};chests.push(c);loot.push(c)}
-function nearbyChest(e){if(e!==P)return null;let best=null,bd=82;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
+function addChests(){openingChest=null;chests=[];for(let i=0;i<78;i++){const p=freeSpot();const c={...p,type:'chest',rare:false,opened:false};chests.push(c);loot.push(c)}const p=freeSpot();const c={...p,type:'chest',rare:true,opened:false};chests.push(c);loot.push(c)}
+function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
 function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
 function finishChestOpen(c){if(!c||c.opened)return;c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);if(c.rare){loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(EXOTICS[Math.floor(Math.random()*EXOTICS.length)]),rarity:'exotic',fromChest:true});loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun('pulse_legendary'),rarity:'legendary',fromChest:true})}else{const r=rarityPick(),k=pickGun(),id=rarityGun(k,r);loot.push({x:c.x+46,y:c.y,type:'gun',gun:gun(id),rarity:r.id,fromChest:true});if(Math.random()<.58){const r2=rarityPick(),k2=pickGun();loot.push({x:c.x-46,y:c.y+12,type:'gun',gun:gun(rarityGun(k2,r2)),rarity:r2.id,fromChest:true})}}}
-function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>108){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);}}
+function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(dist(P,c)>122){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c);}}
 
 
 function newGame(){match.start()}
