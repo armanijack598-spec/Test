@@ -5,6 +5,7 @@ export function createInventorySystem(ctx) {
     return best;
   }
   function takeGun(e, l) {
+    if (!l || l.type !== 'gun' || !l.gun || !ctx.loot.includes(l) || ctx.dist(e, l) > 64) return;
     if (e.guns.length < 2) { e.guns.push(l.gun); e.cur = e.guns.length - 1; ctx.loot.splice(ctx.loot.indexOf(l), 1); }
     else { const old = e.guns[e.cur]; e.guns[e.cur] = l.gun; l.gun = old; }
     e.rel = 0;
