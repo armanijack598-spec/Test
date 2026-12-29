@@ -27,7 +27,7 @@ function resize(){dpr=Math.min(devicePixelRatio||1,2);W_=cv.clientWidth;H_=cv.cl
 addEventListener('resize',resize);resize();
 
 const world=createWorld(W);
-let walls=world.walls, buildings=[], spectator=null;
+let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
 const runtimeContext = {
   W, GUNS, rnd, clamp, dist,
@@ -46,7 +46,7 @@ const renderContext={
   get P(){return P}, get viewer(){return state==="spectate"?spectator:P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
   get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
-  get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
+  get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
   GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
@@ -56,7 +56,8 @@ const {circ,rect,text}=createCanvasTools(g,TAU);
 renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
 const {gun,pickGun,rarityPick,rarityGun}=createLootTools(GUNS,RARITIES,ODDS,rnd);
 let chests=[],activeChest=null,openingChest=null;
-function addChests(){openingChest=null;chests=[];for(let i=0;i<78;i++){const p=freeSpot();const c={...p,type:'chest',rare:false,opened:false};chests.push(c);loot.push(c)}const p=freeSpot();const c={...p,type:'chest',rare:true,opened:false};chests.push(c);loot.push(c)}
+function addChests(spots){openingChest=null;chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
+
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd){bd=d;best=c}}return best}
 function openChest(c){if(!c||c.opened||openingChest)return;openingChest={chest:c,t:0};}
 function finishChestOpen(c){
@@ -123,7 +124,8 @@ function playCue(kind){
 }
 ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
-function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;match.start(deployment,profile.equipped.color);playCue('deploy');}
+function toggleMap(force){mapOpen=typeof force==='boolean'?force:!mapOpen;for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;input.lock=null;}
+function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;mapOpen=false;match.start(deployment,profile.equipped.color);playCue('deploy');}
 function showLobbyPanel(){
   card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
 }
@@ -187,7 +189,7 @@ function end(win,place){if(!evaluationMode)match.end(win,place)}
 
 const inputContext={
   cv, get state(){return state}, get P(){return P}, get time(){return time}, get W_(){return W_},
-  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,useSelected,toggleInventory,inventoryOpen:()=>inventoryUI.open, toggleSpawnMenu:()=>spawnMenu?.toggle()
+  getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,useSelected,toggleInventory,inventoryOpen:()=>inventoryUI.open, mapOpen:()=>mapOpen,toggleMap, toggleSpawnMenu:()=>spawnMenu?.toggle()
 };
 const renderer=createRenderer(renderContext);
 const draw=renderer.draw;
@@ -213,16 +215,16 @@ function spawnPoint(){const a=rnd(0,TAU),d=rnd(72,112);return{x:clamp(P.x+Math.c
 
 const playerSystem=createPlayerSystem({
   GUNS,dist,hidden,sight,move,fire,cam,
-  inventoryOpen:()=>inventoryUI.open,get P(){return P},get ents(){return ents},get zoom(){return zoom},get W_(){return W_},get H_(){return H_},input
+  inventoryOpen:()=>inventoryUI.open||mapOpen,get P(){return P},get ents(){return ents},get zoom(){return zoom},get W_(){return W_},get H_(){return H_},input
 });
 const updatePlayer=playerSystem.updatePlayer;
 
 const matchContext={
   W,rnd,dist,world,addWall,freeSpot,gun,pickGun,addChests,cam,card,
-  get buildings(){return buildings},set buildings(v){buildings=v},
+  get buildings(){return buildings},set buildings(v){buildings=v},get mapLayout(){return mapLayout},set mapLayout(v){mapLayout=v},
   onStart(){inventoryUI.close();lobbyUI.hide();if(ui('box'))ui('box').hidden=true;spectator=null;if(ui("watch-controls"))ui("watch-controls").hidden=true;if(ui('setup'))ui('setup').hidden=false;if(ui('results'))ui('results').hidden=true;},
   onEnd({win,place,seconds,kills}){
-    inventoryUI.close();
+    inventoryUI.close();mapOpen=false;
     showResultPanel();
     const reward=profile.award({win,place,seconds});
     if(ui('match-rewards'))ui('match-rewards').textContent='+'+reward.xp+' XP · +'+reward.tokens+' tokens';
@@ -263,6 +265,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-window.__lc={step:update,get s(){return{ents,state,zone,P}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

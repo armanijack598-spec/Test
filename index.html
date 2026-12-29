@@ -50,14 +50,15 @@
     <section id="lobby-play" class="lobby-play" role="tabpanel" aria-labelledby="lobby-tab-play">
       <div class="play-info lobby-panel">
         <span class="lobby-kicker">SOLO</span><h2>Last Circle</h2>
-        <p>30 contestants · Procedural island</p>
-        <label class="field-label" for="deployment">Starting district</label>
+        <p>30 contestants · Nine handcrafted locations</p>
+        <label class="field-label" for="deployment">Landing location</label>
         <select id="deployment">
-          <option value="random">Random deployment</option><option value="grove">Copper Grove</option><option value="yards">Slate Yards</option><option value="basin">Sunset Basin</option><option value="relay">Northstar Relay</option><option value="crossing">Willow Crossing</option>
+          <option value="random">Random deployment</option><option value="grove">Copper Grove</option><option value="yards">Slate Yards</option><option value="basin">Sunset Basin</option><option value="relay">Northstar Relay</option><option value="crossing">Willow Crossing</option><option value="works">Rainwater Works</option><option value="gardens">Glasshouse Gardens</option><option value="station">Sunspill Station</option><option value="quarry">Driftstone Quarry</option>
         </select>
+        <p id="deployment-desc" class="field-label" aria-live="polite">Land anywhere on the island.</p>
         <button id="go" type="button" class="deploy-button">Deploy</button>
         <label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label>
-        <details class="controls"><summary>Controls</summary><p>Touch: drag to move, tap a hotbar slot to select, then tap USE to consume. Hold FIRE for an equipped weapon. Open Inventory and drag items between slots. Tap OPEN near chests.</p><p>Keyboard: WASD move, 1–5 select, Q cycle, I inventory, U use item, H heal, F open chest, E take item, R reload, T aim.</p></details>
+        <details class="controls"><summary>Controls</summary><p>Touch: drag to move, tap a hotbar slot to select, then tap USE to consume. Hold FIRE for an equipped weapon. Open Inventory and drag items between slots. Tap OPEN near chests. Tap the minimap to view all locations.</p><p>Keyboard: WASD move, 1–5 select, Q cycle, I inventory, U use item, H heal, F open chest, E take item, R reload, T aim, M map.</p></details>
       </div>
       <div class="lobby-stage"><div class="stage-grid"></div><div class="stage-ring"></div><canvas id="lobby-avatar" width="240" height="240" aria-label="Equipped character preview"></canvas><div class="stage-label"><span>Equipped outfit</span><strong id="lobby-name">Ember</strong></div></div>
       <aside class="lobby-panel lobby-progress-panel"><h3>Reward track</h3><strong id="lobby-xp">0 XP</strong><progress id="lobby-progress" max="100" value="0"></progress><span id="lobby-next"></span><div class="summary-stats"><div><strong id="lobby-wins">0</strong><span>Wins</span></div><div><strong id="lobby-matches">0</strong><span>Matches</span></div></div></aside>

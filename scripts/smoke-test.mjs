@@ -48,9 +48,13 @@ for (let i = 0; i < 180; i++) {
 }
 assert.ok(game.ents.every(e => Number.isFinite(e.x) && Number.isFinite(e.y)));
 
+// The initial live simulation above covers bot combat. Start a fresh isolated
+// interaction scenario so bots cannot eliminate the test player mid-assertion.
+window.__lc.start();
 const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
 assert.ok(chest, 'standard chest should spawn');
 game.P.x = chest.x; game.P.y = chest.y;
+for(const e of game.ents.slice(1)){e.x=chest.x<2800?5400:200;e.y=chest.y<2800?5400:200;e.think=99;e.goal=null;e.target=null;}
 globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
 assert.equal(chest.opened, false, 'chest should require a short opening interaction');
 for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
@@ -112,6 +116,20 @@ assert.equal(botChest.opened,false,'bot cannot instantly open a chest');
 for(let i=0;i<30;i++)window.__lc.step(1/60);
 assert.equal(botChest.opened,true,'bot should finish interacting with a chest');
 console.log('District deployment and bot chest interaction passed.');
+window.__lc.start('crossing');
+window.__lc.draw();
+const mapButton=window.__lc.buttons.find(b=>b.id==='map');assert.ok(mapButton,'minimap must be tappable');mapButton.act();
+assert.equal(window.__lc.s.mapOpen,true);assert.doesNotThrow(()=>window.__lc.draw());
+assert.equal(window.__lc.buttons.length,1,'only close button usable while map is open');
+const beforeMapX=game.P.x,beforeMapY=game.P.y;
+globalEvents.get('keydown')({code:'KeyW',ctrlKey:false,metaKey:false,preventDefault:noop});
+window.__lc.step(1/60);
+assert.equal(game.P.x,beforeMapX);assert.equal(game.P.y,beforeMapY);
+window.__lc.buttons[0].act();assert.equal(window.__lc.s.mapOpen,false);
+globalEvents.get('keydown')({code:'KeyM',ctrlKey:false,metaKey:false,preventDefault:noop});assert.equal(window.__lc.s.mapOpen,true);
+globalEvents.get('keydown')({code:'Escape',ctrlKey:false,metaKey:false,preventDefault:noop});assert.equal(window.__lc.s.mapOpen,false);
+console.log('Minimap tap, full map render, gameplay input guard and keyboard close passed.');
+
 
 // Spectating follows living contestants, continues the match, and returns to results.
 window.__lc.start();

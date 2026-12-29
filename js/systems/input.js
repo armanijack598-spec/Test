@@ -8,6 +8,8 @@ export function createInputSystem(ctx) {
     if (ev.ctrlKey || ev.metaKey) return;
     keys[ev.code] = true;
     if (ctx.state !== 'play') return;
+    if(ev.code==='KeyM'&&!ctx.inventoryOpen?.()){ev.preventDefault();if(!ev.repeat)ctx.toggleMap?.();return;}
+    if(ctx.mapOpen?.()){if(ev.code==='Escape')ctx.toggleMap?.(false);return;}
     if(ev.code==='KeyI'){ev.preventDefault();if(!ev.repeat)ctx.toggleInventory();return;}
     if(ctx.inventoryOpen?.()){if(ev.code==='Escape')ctx.toggleInventory();return;}
     if (ev.code === 'F2') { ev.preventDefault(); ctx.toggleSpawnMenu?.(); return; }
@@ -28,6 +30,7 @@ export function createInputSystem(ctx) {
     ev.preventDefault(); if (ctx.state !== 'play'||ctx.inventoryOpen?.()) return;
     const p = pos(ev);
     const b = ctx.getButtons().find(b => p.x > b.x - 8 && p.x < b.x + b.w + 8 && p.y > b.y - 6 && p.y < b.y + b.h + 6);
+    if(ctx.mapOpen?.()&&b?.id!=='mapClose')return;
     if (b) {
       pressed = { id: b.id, t: ctx.time };
       if (b.id === 'fire') {
@@ -62,7 +65,7 @@ export function createInputSystem(ctx) {
   };
   ctx.cv.addEventListener('pointerup', up);
   ctx.cv.addEventListener('pointercancel', up);
-  ctx.cv.addEventListener('wheel', ev => { ev.preventDefault(); if(ctx.state==='play'&&!ctx.inventoryOpen?.()&&ctx.P.cd<=0)ctx.swap(ctx.P,ev.deltaY<0?-1:1); }, { passive: false });
+  ctx.cv.addEventListener('wheel', ev => { ev.preventDefault(); if(ctx.state==='play'&&!ctx.inventoryOpen?.()&&!ctx.mapOpen?.()&&ctx.P.cd<=0)ctx.swap(ctx.P,ev.deltaY<0?-1:1); }, { passive: false });
   ctx.cv.addEventListener('contextmenu', ev => ev.preventDefault());
   return {
     keys, mouse, sticks,

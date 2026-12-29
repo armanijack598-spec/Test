@@ -3,49 +3,68 @@ import { N, TAU } from "../config.js";
 import { makeLoadout } from "./inventory.js";
 import { rollSupply } from "./loot.js";
 
-export const DISTRICTS = [
-  { id:'grove', name:'Copper Grove', x:.23, y:.24, color:'#597f50', radius:760 },
-  { id:'yards', name:'Slate Yards', x:.76, y:.24, color:'#87938a', radius:760 },
-  { id:'basin', name:'Sunset Basin', x:.24, y:.76, color:'#b6a16e', radius:760 },
-  { id:'relay', name:'Northstar Relay', x:.76, y:.76, color:'#647f8d', radius:760 },
-  { id:'crossing', name:'Willow Crossing', x:.50, y:.50, color:'#90a36d', radius:660 }
-];
+import {DISTRICTS,buildPOILayout,districtAt} from './pois.js';
+export {DISTRICTS} from './pois.js';
 
 export function createMatchSystem(ctx) {
   function start(deployment = "random", cosmeticColor = "#ff5a36") {
     ctx.world.reset();
     ctx.buildings = []; ctx.bushes = []; ctx.loot = []; ctx.shots = []; ctx.fx = []; ctx.feed = []; ctx.time = 0;
-    // Houses with doorways, then loose crates.
-    for (let i = 0, made = 0; i < 600 && made < 36; i++) {
-      const district = DISTRICTS[made % DISTRICTS.length];
-      const w = ctx.rnd(180, 280), h = ctx.rnd(160, 240), t = 16;
-      // Spread half the buildings through named districts; the rest remain scattered.
-      const clustered = made < 24 && i < 420;
-      const x = clustered ? district.x * ctx.W + ctx.rnd(-620, 620) - w/2 : ctx.rnd(100, ctx.W - 380);
-      const y = clustered ? district.y * ctx.W + ctx.rnd(-620, 620) - h/2 : ctx.rnd(100, ctx.W - 340);
-      if (ctx.walls.some(o => x < o.x + o.w + 70 && x + w + 70 > o.x && y < o.y + o.h + 70 && y + h + 70 > o.y)) continue;
-      const d = 70, a = (w - d) / 2; made++;
-      ctx.buildings.push({x,y,w,h,color:clustered?district.color:"#a8a29a"});
-      [{x,y,w:a,h:t},{x:x+w-a,y,w:a,h:t},{x,y:y+h-t,w:a,h:t},{x:x+w-a,y:y+h-t,w:a,h:t},{x,y:y+t,w:t,h:h-2*t},{x:x+w-t,y:y+t,w:t,h:h-2*t}].forEach(ctx.addWall);
-      const p={x:x+ctx.rnd(45,w-45),y:y+ctx.rnd(45,h-45)};
-      if(Math.random()<.65)ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
-      if(Math.random()<.18)ctx.loot.push({x:x+w/2,y:y+h/2,type:rollSupply(),count:1});
+    const layout=buildPOILayout({W:ctx.W,addWall:ctx.addWall,buildings:ctx.buildings,bushes:ctx.bushes});
+    ctx.mapLayout=layout;
+    const outside=p=>!layout.sites.some(d=>p.x>d.x0-85&&p.x<d.x0+d.w+85&&p.y>d.y0-85&&p.y<d.y0+d.h+85);
+    const offRoad=p=>!layout.roads.some(r=>p.x>r.x-35&&p.x<r.x+r.w+35&&p.y>r.y-35&&p.y<r.y+r.h+35);
+    const clear=(p,r=30)=>!ctx.world.hitsWall(p.x,p.y,r);
+    function spot(predicate=()=>true,spacing=32){
+      for(let n=0;n<350;n++){const p=ctx.world.freeSpot();if(clear(p,spacing)&&predicate(p))return p;}
+      for(let y=90;y<ctx.W-90;y+=85)for(let x=90;x<ctx.W-90;x+=85){const p={x,y};if(clear(p,spacing)&&predicate(p))return p;}
+      throw new Error('Map has no valid placement spot');
     }
-    for (let i = 0; i < 150; i++) { const s = ctx.rnd(40, 62), p = ctx.freeSpot(); ctx.addWall({ x: p.x - s / 2, y: p.y - s / 2, w: s, h: s, crate: 1 }); }
-    for (let i = 0; i < 230; i++) ctx.bushes.push({ x: ctx.rnd(40, ctx.W - 40), y: ctx.rnd(40, ctx.W - 40), r: ctx.rnd(30, 52) });
-    // Consumables and ammo are primarily chest rewards. Only a small subset spawns loose.
-    for(let i=0;i<60;i++)ctx.loot.push({...ctx.freeSpot(),type:'gun',gun:ctx.gun(ctx.pickGun())});
-    for(let i=0;i<12;i++)ctx.loot.push({...ctx.freeSpot(),type:rollSupply(),count:1});
-    for(let i=0;i<20;i++)ctx.loot.push({...ctx.freeSpot(),type:'ammo_box',amount:Math.round(ctx.rnd(18,36))});
-    ctx.addChests();
+    // Loose scenery belongs in the spaces between the handcrafted POIs.
+    for(let i=0;i<110;i++){
+      const s=ctx.rnd(40,62),p=spot(p=>outside(p)&&offRoad(p),s*.75+18);
+      ctx.addWall({x:p.x-s/2,y:p.y-s/2,w:s,h:s,crate:1});
+    }
+    for(let i=0;i<195;i++){
+      const p=spot(p=>outside(p)&&offRoad(p),50);
+      ctx.bushes.push({...p,r:ctx.rnd(30,48)});
+    }
+    const used=[],far=(p,d=78)=>used.every(q=>ctx.dist(p,q)>=d);
+    const takeAnchor=(id,inside=false)=>{
+      const pool=layout.lootAnchors.filter(p=>p.poi===id&&(!inside||p.inside)&&clear(p,32)&&far(p));
+      if(!pool.length)return null;
+      const p=pool[Math.floor(ctx.rnd(0,pool.length))%pool.length];used.push(p);return p;
+    };
+    // Same chest budget as the previous build; the majority now live in identifiable POIs.
+    const chestSpots=[];
+    for(const d of DISTRICTS)for(let i=0;i<d.chests;i++){
+      const p=takeAnchor(d.id)||spot(p=>districtAt(p.x,p.y,ctx.W)?.id===d.id&&far(p),36);
+      if(!used.includes(p))used.push(p);
+      chestSpots.push({...p,poi:d.id,rare:false});
+    }
+    while(chestSpots.length<78){
+      const p=spot(p=>outside(p)&&far(p,100),35);used.push(p);chestSpots.push({...p,rare:false});
+    }
+    const rareSite=DISTRICTS[Math.floor(ctx.rnd(0,DISTRICTS.length))%DISTRICTS.length];
+    const rare=takeAnchor(rareSite.id)||spot(p=>districtAt(p.x,p.y,ctx.W)?.id===rareSite.id&&far(p),38);
+    if(!used.includes(rare))used.push(rare);chestSpots.push({...rare,poi:rareSite.id,rare:true});
+    ctx.addChests(chestSpots);
+    // Floor loot stays plentiful but supplies and reserve ammo remain primarily in chests.
+    for(let i=0;i<80;i++){
+      const d=DISTRICTS[i%DISTRICTS.length];
+      const p=(i<27&&takeAnchor(d.id,true))||spot(p=>far(p,48)&&(i<40?districtAt(p.x,p.y,ctx.W)?.id===d.id:outside(p)),24);
+      if(!used.includes(p))used.push(p);ctx.loot.push({...p,type:'gun',gun:ctx.gun(ctx.pickGun())});
+    }
+    for(let i=0;i<12;i++){const p=spot(p=>far(p,55),25);used.push(p);ctx.loot.push({...p,type:rollSupply(),count:1});}
+    for(let i=0;i<20;i++){const p=spot(p=>far(p,55),25);used.push(p);ctx.loot.push({...p,type:'ammo_box',amount:Math.round(ctx.rnd(18,36))});}
     const names = ['Juniper','Moss','Ace','Vex','Pickle','Rook','Nova','Biscuit','Fang','Echo','Tango','Waffle','Grit','Sable','Zed','Maple','Bruno','Kit','Flint','Onyx','Pepper','Jinx','Cobalt','Hazel','Ridge','Mango','Sprocket','Luna','Dune'];
     ctx.ents = [];
     for (let i = 0; i < N; i++) {
       let p, tries = 0;
-      const district = i === 0 && DISTRICTS.find(d => d.id === deployment);
+      const district = i === 0 ? DISTRICTS.find(d => d.id === deployment) : i%3!==0 ? DISTRICTS[(i-1-Math.floor(i/3))%DISTRICTS.length] : null;
       do {
-        p = district ? ctx.world.freeSpotNear(district.x * ctx.W, district.y * ctx.W, 490) : ctx.freeSpot();
-      } while (ctx.ents.some(e => ctx.dist(e, p) < 300) && ++tries < 40);
+        p = district ? ctx.world.freeSpotNear(district.x * ctx.W,district.y * ctx.W,490) : ctx.freeSpot();
+      } while ((ctx.ents.some(e => ctx.dist(e, p) < 250)||!clear(p,30)||(district&&Math.hypot(p.x-district.x*ctx.W,p.y-district.y*ctx.W)>490)) && ++tries < 40);
       ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }

@@ -1,4 +1,5 @@
 import { COSMETICS,TIERS } from './profile.js';
+import {DISTRICTS} from './pois.js';
 export function createLobbyUI({profile}){
   const $=id=>document.getElementById(id),shell=$('lobby-shell');
   if(!shell)return {show(){},render(){},hide(){}};
@@ -25,7 +26,10 @@ export function createLobbyUI({profile}){
     b.addEventListener('click',()=>{if(owned)profile.equip(c.id);else if(mode==='shop')profile.redeem(c.id);render();});
     item.appendChild(b);return item;
   }
+  function landingInfo(){const d=DISTRICTS.find(d=>d.id===$('deployment')?.value),target=$('deployment-desc');if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';}
+  $('deployment')?.addEventListener('change',landingInfo);
   function render(){
+    landingInfo();
     const p=profile.data,tier=TIERS.filter(t=>p.xp>=t.xp).length,next=TIERS[tier];
     $('lobby-tokens').textContent=p.tokens;$('lobby-level').textContent='Tier '+tier;$('lobby-xp').textContent=p.xp+' XP';
     $('lobby-name').textContent=profile.equipped.name;$('lobby-wins').textContent=p.wins;$('lobby-matches').textContent=p.matches;

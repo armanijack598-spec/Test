@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {DISTRICTS,buildPOILayout,districtAt} from '../js/systems/pois.js';
+import {createMatchSystem} from '../js/systems/match.js';
+import {createWorld} from '../js/systems/world.js';
+import {W,N} from '../js/config.js';
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const raw=createWorld(W), buildings=[], bushes=[];
+const layout=buildPOILayout({W,addWall:raw.addWall,buildings,bushes});
+assert.equal(DISTRICTS.length,9);
+assert.equal(new Set(DISTRICTS.map(d=>d.name)).size,9);
+assert.equal(layout.sites.length,9);
+assert.ok(layout.roads.length>=24);assert.equal(layout.natural.length,4);
+assert.ok(layout.props.length>=15);
+assert.ok(buildings.length>=35);
+for(const d of DISTRICTS){
+ assert.ok(buildings.filter(b=>b.poi===d.id).length>=3);
+ assert.ok(layout.lootAnchors.filter(a=>a.poi===d.id).length>=d.chests);
+ assert.ok(layout.spawnAnchors.find(a=>a.poi===d.id&&!raw.hitsWall(a.x,a.y,30)));
+}
+for(const a of layout.lootAnchors)assert.ok(!raw.hitsWall(a.x,a.y,25),JSON.stringify(a));
+// Confirm all room centers and each POI are part of the same traversable terrain.
+// 20-unit samples are conservative for 16-unit player collision and 88-unit doors.
+const step=20,n=Math.floor(W/step),seen=new Uint8Array(n*n),queue=[];
+const cell=(x,y)=>y*n+x;
+const push=(x,y)=>{if(x<1||y<1||x>=n-1||y>=n-1||seen[cell(x,y)]||raw.hitsWall(x*step,y*step,16))return;seen[cell(x,y)]=1;queue.push([x,y]);};
+push(Math.round(W*.50/step),Math.round(W*.49/step));for(let i=0;i<queue.length;i++){const [x,y]=queue[i];push(x+1,y);push(x-1,y);push(x,y+1);push(x,y-1);}
+for(const p of [...layout.lootAnchors,...layout.spawnAnchors]){
+ const x=Math.round(p.x/step),y=Math.round(p.y/step);assert.ok([-1,0,1].some(a=>[-1,0,1].some(b=>seen[cell(x+a,y+b)])), 'unreachable POI/loot: '+JSON.stringify(p));
+}
+console.log('POI geometry and navigation passed: 9 connected locations, '+buildings.length+' rooms, '+queue.length+' walkable grid samples.');
+// Multi-match placement stress: ensure all loot/chests/spawns have clearance.
+for(let seed=1;seed<=9;seed++){
+ const world=createWorld(W);let s=seed;const rnd=(a,b)=>{s=(s*48271)%2147483647;return a+(b-a)*(s/2147483647);};
+ const ctx={W,dist,rnd,world,addWall:world.addWall,freeSpot:world.freeSpot,gun:k=>({k,ammo:12}),pickGun:()=> 'pistol',
+  get walls(){return world.walls;},addChests(spots){ctx.loot.push(...spots.map(p=>({...p,type:'chest',opened:false})));},cam:{},card:{style:{}},title:{},go:{},input:{keys:{},sticks:{},mouse:{}}};
+ createMatchSystem(ctx).start(DISTRICTS[seed-1].id);
+ assert.equal(ctx.ents.length,N);assert.equal(ctx.loot.filter(l=>l.type==='chest').length,79);assert.equal(ctx.loot.filter(l=>l.type==='chest'&&l.rare).length,1);
+ assert.equal(ctx.loot.filter(l=>l.type==='gun').length,80);assert.equal(ctx.loot.filter(l=>l.type==='ammo_box').length,20);
+ for(const d of DISTRICTS)assert.equal(ctx.loot.filter(l=>l.type==='chest'&&!l.rare&&l.poi===d.id).length,d.chests,d.name);
+ for(const p of ctx.loot)assert.ok(!world.hitsWall(p.x,p.y,16),'loot collision '+JSON.stringify(p));
+ for(const e of ctx.ents)assert.ok(!world.hitsWall(e.x,e.y,e.r),'spawn collision');
+ assert.equal(districtAt(ctx.P.x,ctx.P.y,W).id,DISTRICTS[seed-1].id);
+}
+console.log('POI loot and deployment stress passed across 9 map resets: 78 standard + 1 rare chest, 80 floor weapons, 20 ammo boxes per match.');

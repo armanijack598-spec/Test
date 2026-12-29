@@ -4,8 +4,8 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 ## Island and match flow
 
-- Five distinct named districts with clustered buildings, region-specific floor and terrain colors, and minimap labels.
-- Select a district or random deployment before a solo match.
+- Nine handcrafted POIs: Copper Grove, Rainwater Works, Slate Yards, Glasshouse Gardens, Willow Crossing, Sunspill Station, Sunset Basin, Driftstone Quarry, and Northstar Relay. Each has distinct floor styles, landmarks, layouts, and chest budgets. A connected road network, 41 accessible rooms and open countryside link the locations.
+- Choose any of the nine landing locations or random deployment. Tap the minimap or press M for a full, labeled island map with storm circles; Escape closes it. Loot locations vary each round, with 78 standard chests (62 at POIs, 16 elsewhere), one rotating rare chest, and 80 floor weapons.
 - Bots can open nearby unopened chests using a timed interaction.
 - Match results show placement, duration and eliminations; eliminated players can watch remaining contestants and cycle between them.
 - Toggle brief interface, chest, and zone sound cues in the lobby.
@@ -63,7 +63,7 @@ Then open `http://localhost:8000`.
 npm test
 ```
 
-This checks syntax for every module and runs a gameplay smoke test covering startup, match creation, bot simulation, chest opening, player firing, district deployment, bot chest interactions, and spectator lifecycle.
+This checks syntax for every module and runs a gameplay smoke test covering startup, match creation, bot simulation, chest opening, player firing, district deployment, bot chest interactions, spectator lifecycle, map controls, POI walkability and nine-map loot/deployment stress tests.
 
 ## Deployment
 
