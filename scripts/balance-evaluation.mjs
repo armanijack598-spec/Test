@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+
+const noop = () => {};
+const globalEvents = new Map();
+const canvasEvents = new Map();
+const canvasContext = new Proxy({}, { get: (obj, key) => obj[key] ?? noop, set: (obj, key, value) => (obj[key] = value, true) });
+const canvas = {
+  clientWidth: 900, clientHeight: 700, width: 0, height: 0,
+  getContext: () => canvasContext,
+  addEventListener: (name, fn) => canvasEvents.set(name, fn),
+  getBoundingClientRect: () => ({ left: 0, top: 0 }),
+  setPointerCapture: noop
+};
+const elements = {
+  c: canvas,
+  card: { style: { display: '' } },
+  title: { textContent: '' },
+  msg: { textContent: '' },
+  go: { textContent: '', addEventListener: (name, fn) => { elements.go[name] = fn; } }
+};
+globalThis.document = { getElementById: id => elements[id] };
+globalThis.window = {};
+globalThis.devicePixelRatio = 1;
+globalThis.addEventListener = (name, fn) => globalEvents.set(name, fn);
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.requestAnimationFrame = noop;
+globalThis.performance = { now: () => 0 };
+globalThis.setTimeout = noop;
+let seed=1;
+Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const game=await import('../js/game.js');
+const results=[];
+for(let i=1;i<=100;i++){
+ seed=i; window.__lc.start(); game.P.bot=true;
+ for(let t=0;t<21000&&game.state==='play';t++){
+  window.__lc.step(1/30);
+  assert.ok(game.ents.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)), 'invalid position');
+ }
+ const row={seed:i,seconds:game.time,completed:game.state==='over'};
+ results.push(row); console.log(JSON.stringify(row));
+}
+console.log(JSON.stringify({matches:results.length,completed:results.filter(r=>r.completed).length,averageSeconds:results.reduce((s,r)=>s+r.seconds,0)/results.length}));
