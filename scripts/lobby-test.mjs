@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createLobbyUI} from '../js/systems/lobby.js';
 import {createProfile} from '../js/systems/profile.js';
+import {MODES} from '../js/systems/modes.js';
 class Node {
   constructor(){this.children=[];this.handlers={};this.style={setProperty(){}};this.attrs={};this.classList={toggle(){}};this.hidden=false;this.width=160;this.height=160;}
   appendChild(n){this.children.push(n);return n;}
@@ -21,6 +22,39 @@ assert.equal($('lobby-play').hidden,false);
 assert.equal($('deployment').children.slice(1).flatMap(g=>g.children).length,36,'all 36 landmarks selectable');
 assert.equal($('deployment').children.length,7,'six region groups and random deployment');
 assert.equal($('lobby-locker').hidden,true);
+assert.equal($('lobby-tab-play').attrs['aria-controls'],'lobby-play');
+assert.equal($('lobby-tab-play').tabIndex,0);
+$('lobby-change-mode').click();
+assert.equal($('lobby-modes').hidden,false);
+assert.equal($('lobby-play').hidden,true);
+assert.equal($('lobby-mode-grid').children.length,Object.keys(MODES).length);
+for (const [i,[id,mode]] of Object.entries(Object.entries(MODES))) {
+  $('lobby-mode-grid').children[+i].click();
+  assert.equal($('game-mode').value,id);
+  assert.equal($('mode-label').textContent,mode.name);
+  assert.equal($('mode-desc').textContent,mode.description);
+  assert.equal($('lobby-play').hidden,false);
+  $('lobby-change-mode').click();
+  assert.equal($('lobby-mode-grid').children[+i].attrs['aria-pressed'],'true');
+}
+$('lobby-mode-back').click();
+$('deployment').value='grove';$('deployment').handlers.change();
+assert.equal($('lobby-island').attrs['aria-label'],'Island map: Copper Grove selected');
+$('deployment').value='random';$('deployment').handlers.change();
+assert.equal($('lobby-island').attrs['aria-label'],'Island map: random landing');
+$('lobby-tab-settings').click();
+assert.equal($('lobby-settings').hidden,false);
+$('practice-mode').checked=true;$('practice-mode').handlers.change();
+$('lobby-tab-play').click();
+assert.equal($('lobby-practice-status').hidden,false);
+$('practice-mode').checked=false;$('practice-mode').handlers.change();
+assert.equal($('lobby-practice-status').hidden,true);
+$('lobby-view-pass').click();assert.equal($('lobby-pass').hidden,false);
+$('lobby-tab-play').click();
+$('lobby-edit-outfit').click();assert.equal($('lobby-locker').hidden,false);
+$('lobby-tab-play').handlers.keydown({key:'ArrowRight',preventDefault(){}});
+assert.equal($('lobby-modes').hidden,false);
+$('lobby-tab-play').click();
 $('lobby-tab-locker').click();
 assert.equal($('lobby-locker').hidden,false);
 assert.equal($('lobby-play').hidden,true);
@@ -57,4 +91,4 @@ $('auto-weapon-pickup').checked=true;$('auto-weapon-pickup').handlers.change();a
 assert.equal($('career-history').children.length,2);
 lobby.hide();assert.equal($('lobby-shell').hidden,true);
 lobby.show();assert.equal($('lobby-play').hidden,false);
-console.log('Lobby navigation, cosmetic equip, reward track, shop redemption, career, and return-to-play passed.');
+console.log('Lobby navigation, all seven mode selections, island preview, settings, cosmetic equip, reward track, shop redemption, career, and return-to-play passed.');

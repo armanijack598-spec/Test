@@ -21,7 +21,8 @@ This project is the original Last Circle game, retaining its original canvas pre
 - Every ordinary chest awards consumables alongside compatible ammo and weapon loot. The nine exotics are earned by opening POI vaults after meeting the listed conditions; only one claim per match. The inspection panel displays actual item stats and scripted effects.
 
 ## Lobby and cosmetics
-- Full Play, Locker, 100-tier Battle Pass, 100-offer Shop and Career screens; local profile storage tracks fixed XP/token rewards, outfit collection, recent matches, milestones, and pickup settings.
+- Expedition lobby with a character stage, battle-pass summary, dedicated deployment panel, seven visual mode cards, and a schematic island preview using the real coastline and all 36 landmark coordinates. Select a mode, choose a landing location, then deploy.
+- Dedicated Play, Modes, Locker, 100-tier Battle Pass, 100-offer Shop, Career and Settings screens; local profile storage tracks fixed XP/token rewards, outfit collection, recent matches, milestones, and pickup settings. Settings contains practice mode, auto-pickup, sound and control references. The tab bar supports arrow keys and Home/End.
 - The scrollable reward track has 100 individually claimable cosmetic and fixed-token rewards, with claim-all, earned/locked/claimed indicators, and persistent claims. Previously unlocked outfits and claimed tiers are retained. Equip outfits, back charms, trails, weapon finishes, elimination effects and banners independently. The reward track and cosmetic shop use free gameplay progression only; no paid track, random rewards or gameplay-stat bonuses.
 - Select a hotbar item with a tap, then use the separate USE button for a consumable (U on keyboard). Inventory drag works with touch, mouse or stylus and supports move-to-slot as a fallback.
 

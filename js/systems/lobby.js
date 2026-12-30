@@ -2,16 +2,17 @@ import {GUNS,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../confi
 import { COSMETICS,TIERS,COSMETIC_KINDS } from './profile.js';
 import {DISTRICTS} from './pois.js';
 import {drawBack,drawTrail} from "./cosmetic-art.js";
-import {modeFor} from "./modes.js";
+import {MODES,modeFor} from "./modes.js";
+import {COAST} from './island.js';
 export function createLobbyUI({profile}){
   const $=id=>document.getElementById(id),shell=$('lobby-shell');
   if(!shell)return {show(){},render(){},hide(){}};
-  const panels=['play','locker','pass','shop','stats'];
+  const panels=['play','modes','locker','pass','shop','stats','settings'];
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   function preview(){
     const cv=$('lobby-avatar'),g=cv?.getContext('2d');if(!g)return;
     const c=profile.equipped.color;
-    g.clearRect(0,0,cv.width,cv.height);g.save();g.translate(cv.width/2,cv.height/2);g.scale(3.7,3.7);g.rotate(-.36);
+    g.clearRect(0,0,cv.width,cv.height);g.save();g.translate(cv.width/2,cv.height/2);g.scale(cv.width/70,cv.height/70);g.rotate(-.36);
     function circle(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
     function rect(x,y,w,h,color){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,2);g.fill();}
     drawTrail(g,profile.loadout.trail,0,0,0,.4);drawBack(g,profile.loadout.back,16);circle(2,4,18,'#071d2088');rect(-12,-12,11,6,'#24303a');rect(-12,6,11,6,'#24303a');circle(0,0,16,c);
@@ -36,10 +37,46 @@ export function createLobbyUI({profile}){
     b.addEventListener('click',()=>{if(on&&c.kind!=='outfit')profile.unequip(c.id);else if(owned)profile.equip(c.id);else if(mode==='shop')profile.redeem(c.id);render();});
     item.appendChild(b);return item;
   }
+  // The briefing map is drawn from the same coastline and landmark data as the match.
+  function islandPreview(selected){
+    const cv=$('lobby-island'),g=cv?.getContext('2d');if(!g)return;
+    const w=cv.width,h=cv.height,size=h*.94,x=(w-size)/2,y=(h-size)/2;
+    g.clearRect(0,0,w,h);g.fillStyle='#102e4a';g.fillRect(0,0,w,h);
+    g.strokeStyle='#81c5df22';g.lineWidth=1;
+    for(let i=0;i<w;i+=28){g.beginPath();g.moveTo(i,0);g.lineTo(i,h);g.stroke();}
+    for(let i=0;i<h;i+=28){g.beginPath();g.moveTo(0,i);g.lineTo(w,i);g.stroke();}
+    const coast=()=>{g.beginPath();for(let i=0;i<COAST.length;i+=3){const p=COAST[i],px=x+p.x*size,py=y+p.y*size;i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();};
+    coast();g.fillStyle='#afc28d';g.fill();g.strokeStyle='#ead7a7';g.lineWidth=4;g.stroke();
+    g.save();coast();g.clip();
+    const palette=['#d0e4e2','#4d806e','#86a86a','#559d83','#b88d61','#e1b87b'];
+    palette.forEach((c,i)=>{g.fillStyle=c;g.fillRect(x,y+size*i/6,size,size/6+1);});
+    for(const d of DISTRICTS){g.fillStyle=d.color;g.beginPath();g.arc(x+d.x*size,y+d.y*size,9,0,Math.PI*2);g.fill();g.strokeStyle='#e0f5e488';g.lineWidth=1;g.stroke();}
+    g.restore();
+    if(selected){const px=x+selected.x*size,py=y+selected.y*size;g.strokeStyle='#fff5bd';g.lineWidth=3;g.beginPath();g.arc(px,py,10,0,Math.PI*2);g.stroke();g.fillStyle='#ffcf63';g.beginPath();g.arc(px,py,4,0,Math.PI*2);g.fill();}
+    cv.setAttribute('aria-label',selected?'Island map: '+selected.name+' selected':'Island map: random landing');
+  }
+  const modeTheme={solo:['#59d3b4','Classic'],duo:['#73b8fc','Teams'],trio:['#c7a2fc','Teams'],squads:['#e8c66c','Teams'],steady:['#a5c7ff','Storm'],juggernaut:['#ff9a76','Special'],blitz:['#f4d665','Fast-paced']};
+  function renderModes(){
+    const chosen=$('game-mode')?.value||'solo',grid=$('lobby-mode-grid');if(!grid)return;
+    grid.replaceChildren(...Object.entries(MODES).map(([id,m])=>{
+      const b=el('button',undefined,'mode-card mode-'+id);b.type='button';
+      b.style.setProperty('--mode-color',modeTheme[id][0]);b.setAttribute('aria-pressed',String(id===chosen));
+      const art=el('span',undefined,'mode-art');art.setAttribute('aria-hidden','true');
+      const squad=el('span',undefined,'mode-squad');
+      for(let i=0;i<m.size;i++)squad.appendChild(el('span',undefined,'mode-person'));
+      art.appendChild(squad);
+      const info=el('span',undefined,'mode-card-info');info.append(el('span',modeTheme[id][1],'mode-category'),el('strong',m.name),el('span',m.description,'mode-card-desc'),el('span',id===chosen?'Selected':'Select mode','mode-card-action'));
+      b.append(art,info);
+      b.addEventListener('click',()=>{$('game-mode').value=id;select('play');$('go')?.focus?.();});
+      return b;
+    }));
+  }
   function landingInfo(){
-    const mode=modeFor($('game-mode')?.value);if($('mode-desc'))$('mode-desc').textContent=mode.description;if($('mode-label'))$('mode-label').textContent=mode.name.toUpperCase();
+    const mode=modeFor($('game-mode')?.value);if($('mode-desc'))$('mode-desc').textContent=mode.description;if($('mode-label'))$('mode-label').textContent=mode.name;
     const d=DISTRICTS.find(d=>d.id===$('deployment')?.value),target=$('deployment-desc');
     if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';
+    islandPreview(d);
+    if($('lobby-practice-status'))$('lobby-practice-status').hidden=!$('practice-mode')?.checked;
     const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
     if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',vaultRequirements(v).map(r=>r.goal+r.suffix+' '+r.name.toLowerCase()).join(' · ')+' · '+chestOpenSeconds({vault:true})+'s uninterrupted unlock'));}}
   }
@@ -54,7 +91,9 @@ export function createLobbyUI({profile}){
     }
     deployment.value=DISTRICTS.some(d=>d.id===selected)?selected:'random';
   }
-  $('deployment')?.addEventListener('change',landingInfo);$('game-mode')?.addEventListener('change',landingInfo);
+  $('deployment')?.addEventListener('change',landingInfo);$('game-mode')?.addEventListener('change',()=>{landingInfo();renderModes();});
+  $('practice-mode')?.addEventListener('change',landingInfo);
+  for(const [id,page] of Object.entries({'lobby-change-mode':'modes','lobby-mode-back':'play','lobby-edit-outfit':'locker','lobby-view-pass':'pass'}))$(id)?.addEventListener('click',()=>{select(page);$('lobby-tab-'+page)?.focus?.();});
   const pickup=$('auto-weapon-pickup');if(pickup){pickup.checked=profile.data.settings.autoPickupWeapons;pickup.addEventListener('change',()=>profile.setSetting('autoPickupWeapons',pickup.checked));}
   $('locker-kind')?.addEventListener('change',()=>render());$('shop-kind')?.addEventListener('change',()=>render());
   $('locker-filter')?.addEventListener('change',()=>render());
@@ -67,7 +106,7 @@ export function createLobbyUI({profile}){
     $('lobby-tier-grid').children[t.level-1]?.scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'center'});
   });
   function render(){
-    landingInfo();
+    landingInfo();renderModes();
     const p=profile.data,tier=TIERS.filter(t=>p.xp>=t.xp).length,next=TIERS[tier];
     $('lobby-tokens').textContent=p.tokens;$('lobby-level').textContent='Tier '+tier;$('lobby-xp').textContent=p.xp+' XP';
     $('lobby-name').textContent=profile.equipped.name;if($('lobby-equipped-extras'))$('lobby-equipped-extras').textContent=Object.values(profile.loadout).map(c=>c.name).join(' · ')||'No accessories equipped';$('lobby-wins').textContent=p.wins;$('lobby-matches').textContent=p.matches;
@@ -113,9 +152,16 @@ export function createLobbyUI({profile}){
   }
   function select(name){
     if(!panels.includes(name))return;
-    for(const k of panels){$('lobby-'+k).hidden=k!==name;const b=$('lobby-tab-'+k);b.setAttribute('aria-selected',String(k===name));b.classList.toggle('active',k===name);}
+    for(const k of panels){$('lobby-'+k).hidden=k!==name;const b=$('lobby-tab-'+k);b.setAttribute('aria-selected',String(k===name));b.setAttribute('aria-controls','lobby-'+k);b.tabIndex=k===name?0:-1;b.classList.toggle('active',k===name);}
+    const overlay=$('card');if(overlay)overlay.scrollTop=0;
     render();
   }
-  for(const k of panels)$('lobby-tab-'+k).addEventListener('click',()=>select(k));
+  for(const k of panels){
+    const tab=$('lobby-tab-'+k);tab.addEventListener('click',()=>select(k));
+    tab.addEventListener('keydown',e=>{
+      const i=panels.indexOf(k),next=e.key==='ArrowRight'?panels[(i+1)%panels.length]:e.key==='ArrowLeft'?panels[(i+panels.length-1)%panels.length]:e.key==='Home'?panels[0]:e.key==='End'?panels.at(-1):null;
+      if(next){e.preventDefault();select(next);$('lobby-tab-'+next)?.focus?.();}
+    });
+  }
   return {show(){shell.hidden=false;select('play');},hide(){shell.hidden=true;},render,select};
 }

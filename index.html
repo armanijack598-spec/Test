@@ -41,29 +41,44 @@
   </header>
   <nav id="lobby-nav" class="lobby-nav" aria-label="Lobby navigation" role="tablist">
     <button id="lobby-tab-play" role="tab" type="button">Play</button>
+    <button id="lobby-tab-modes" role="tab" type="button">Modes</button>
     <button id="lobby-tab-locker" role="tab" type="button">Locker</button>
     <button id="lobby-tab-pass" role="tab" type="button">Battle Pass</button>
     <button id="lobby-tab-shop" role="tab" type="button">Shop</button>
     <button id="lobby-tab-stats" role="tab" type="button">Career</button>
+    <button id="lobby-tab-settings" role="tab" type="button">Settings</button>
   </nav>
   <main class="lobby-content">
     <section id="lobby-play" class="lobby-play" role="tabpanel" aria-labelledby="lobby-tab-play">
-      <div class="play-info lobby-panel">
-        <span class="lobby-kicker" id="mode-label">SOLO</span><h2>Last Circle</h2>
-        <p id="mode-desc">60 contestants · Last contestant standing</p><label class="field-label" for="game-mode">Game mode</label><select id="game-mode"><option value="solo">Solo</option><option value="duo">Duo</option><option value="trio">Trio</option><option value="squads">Squads</option><option value="steady">Steady Storm</option><option value="juggernaut">Juggernaut</option><option value="blitz">Blitz</option></select>
-        <label class="field-label" for="deployment">Landing location</label>
-        <select id="deployment">
-          <option value="random">Random deployment</option><option value="grove">Copper Grove</option><option value="yards">Slate Yards</option><option value="basin">Sunset Basin</option><option value="relay">Northstar Relay</option><option value="crossing">Willow Crossing</option><option value="works">Rainwater Works</option><option value="gardens">Glasshouse Gardens</option><option value="station">Sunspill Station</option><option value="quarry">Driftstone Quarry</option>
-        </select>
-        <p id="deployment-desc" class="field-label" aria-live="polite">Land anywhere on the island.</p><div id="deployment-vault" class="vault-brief" hidden></div>
-        <button id="go" type="button" class="deploy-button">Deploy</button>
-        <label class="sound-setting"><input id="practice-mode" type="checkbox"> Practice mode (developer tools, no progression)</label>
-        <label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label>
-        <label class="sound-setting"><input id="auto-weapon-pickup" type="checkbox"> Automatically pick up weapons</label>
-        <details class="controls"><summary>Controls</summary><p>Touch: drag to move, tap a hotbar slot to select, then tap USE to consume. Hold FIRE for an equipped weapon. Open Inventory and drag items between slots. Tap OPEN near chests. Tap the minimap to view all locations.</p><p>Keyboard: WASD move, 1–5 select, Q cycle, I inventory, U use item, H heal, F open chest, E take item, R reload, T aim, M map.</p></details>
+      <div class="lobby-stage">
+        <div class="stage-grid"></div><div class="stage-ring"></div>
+        <div class="stage-head"><p>Island Expedition</p><h1>LAST<br>CIRCLE</h1><span>36 landmarks · 6 regions</span></div>
+        <div class="stage-character"><canvas id="lobby-avatar" width="480" height="480" aria-label="Equipped character preview"></canvas><div class="stage-label"><span>Equipped outfit</span><strong id="lobby-name">Ember</strong><span id="lobby-equipped-extras"></span><button id="lobby-edit-outfit" type="button">Customize</button></div></div>
+        <aside class="lobby-panel lobby-progress-panel"><h3>Battle Pass</h3><strong id="lobby-xp">0 XP</strong><progress id="lobby-progress" max="100" value="0"></progress><span id="lobby-next"></span><div id="lobby-next-reward" class="next-reward"></div><button id="lobby-view-pass" type="button">View rewards</button><div class="summary-stats"><div><strong id="lobby-wins">0</strong><span>Wins</span></div><div><strong id="lobby-matches">0</strong><span>Matches</span></div></div></aside>
       </div>
-      <div class="lobby-stage"><div class="stage-grid"></div><div class="stage-ring"></div><canvas id="lobby-avatar" width="240" height="240" aria-label="Equipped character preview"></canvas><div class="stage-label"><span>Equipped outfit</span><strong id="lobby-name">Ember</strong><span id="lobby-equipped-extras"></span></div></div>
-      <aside class="lobby-panel lobby-progress-panel"><h3>Reward track</h3><strong id="lobby-xp">0 XP</strong><progress id="lobby-progress" max="100" value="0"></progress><span id="lobby-next"></span><div id="lobby-next-reward" class="next-reward"></div><div class="summary-stats"><div><strong id="lobby-wins">0</strong><span>Wins</span></div><div><strong id="lobby-matches">0</strong><span>Matches</span></div></div></aside>
+      <div class="play-info lobby-panel">
+        <div class="play-mode"><span class="lobby-kicker">Selected mode</span><h2 id="mode-label">Solo</h2><p id="mode-desc">60 contestants · Last contestant standing</p>
+        <span class="mode-local">Local match · AI opponents</span><button id="lobby-change-mode" class="outline-button" type="button">Change mode</button></div>
+        <select id="game-mode" aria-label="Game mode" hidden><option value="solo">Solo</option><option value="duo">Duo</option><option value="trio">Trio</option><option value="squads">Squads</option><option value="steady">Steady Storm</option><option value="juggernaut">Juggernaut</option><option value="blitz">Blitz</option></select>
+        <div class="landing-preview"><canvas id="lobby-island" width="560" height="280" aria-label="Island map showing selected landing location"></canvas><span class="landing-map-label">ISLAND MAP</span></div>
+        <label class="field-label" for="deployment">Landing location</label>
+        <select id="deployment"><option value="random">Random deployment</option></select>
+        <p id="deployment-desc" class="field-label" aria-live="polite">Land anywhere on the island.</p><div id="deployment-vault" class="vault-brief" hidden></div>
+        <p id="lobby-practice-status" class="practice-notice" hidden>Practice session · progression disabled</p>
+        <button id="go" type="button" class="deploy-button">Deploy</button>
+      </div>
+    </section>
+    <section id="lobby-modes" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-modes">
+      <div class="page-heading"><div><h2>Choose your mode</h2><p>Local matches against AI opponents. Team modes include AI squadmates.</p></div><button id="lobby-mode-back" class="outline-button" type="button">Back to play</button></div>
+      <div id="lobby-mode-grid" class="mode-grid" aria-label="Match modes"></div>
+    </section>
+    <section id="lobby-settings" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-settings">
+      <h2>Settings</h2><div class="settings-grid">
+        <article class="settings-card"><h3>Gameplay</h3><label class="sound-setting"><input id="auto-weapon-pickup" type="checkbox"> Automatically pick up weapons</label><p>Off by default. Pick up weapons manually unless enabled.</p><label class="sound-setting"><input id="practice-mode" type="checkbox"> Practice mode</label><p>Developer tools enabled; match progression disabled.</p></article>
+        <article class="settings-card"><h3>Audio</h3><label class="sound-setting"><input id="sound" type="checkbox" checked> Sound effects</label><p>Toggle interface and match sound cues.</p></article>
+        <article class="settings-card"><h3>Keyboard &amp; mouse</h3><p>WASD move · 1–5 select · Q cycle · I inventory · U use item · H heal · F open chest · E take item · R reload · T aim · M map.</p></article>
+        <article class="settings-card"><h3>Touch controls</h3><p>Drag to move, select a hotbar slot, then tap USE. Hold FIRE for an equipped weapon. Open Inventory to move items, tap OPEN near chests, and tap the minimap to view locations.</p></article>
+      </div>
     </section>
     <section id="lobby-locker" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-locker"><h2>Locker</h2><p>Equip one item per cosmetic category. No item changes gameplay stats.</p><div class="page-toolbar"><strong id="locker-collection"></strong><label>Show <select id="locker-filter"><option value="all">All cosmetics</option><option value="owned">Unlocked</option><option value="pass">Battle Pass</option><option value="shop">Shop</option></select></label><label>Category <select id="locker-kind"><option value="all">All categories</option><option value="outfit">Outfits</option><option value="back">Back charms</option><option value="trail">Trails</option><option value="wrap">Weapon finishes</option><option value="burst">Elimination effects</option><option value="banner">Banners</option></select></label></div><div id="lobby-locker-grid" class="cosmetic-grid"></div></section>
     <section id="lobby-pass" class="lobby-panel lobby-page" hidden role="tabpanel" aria-labelledby="lobby-tab-pass">
