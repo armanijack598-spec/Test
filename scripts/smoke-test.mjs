@@ -300,3 +300,32 @@ game.zone.r=1;game.zone.x=0;game.zone.y=0;game.P.hp=.001;
 window.__lc.step(1/30);
 assert.equal(window.__lc.profile.data.matches,matchesBefore+1);
 console.log('Practice mode progression isolation passed.');
+
+// Landscape HUD: test rendered rectangles plus the pointer hit padding, not
+// just the visible circles. Exercise the actual tap handlers after rotation.
+window.__lc.start();
+const layoutChest=game.loot.find(l=>l.type==='chest'&&!l.rare);
+game.P.x=layoutChest.x;game.P.y=layoutChest.y;
+const overlaps=(a,b)=>a.x-8<b.x+b.w+8&&a.x+a.w+8>b.x-8&&a.y-6<b.y+b.h+6&&a.y+a.h+6>b.y-6;
+const tapButton=b=>canvasEvents.get('pointerdown')({clientX:b.x+b.w/2,clientY:b.y+b.h/2,pointerType:'touch',pointerId:10,preventDefault:noop});
+for(const [width,height] of [[640,240],[568,280],[568,320],[640,360],[844,390],[915,412],[800,430],[960,480],[900,700],[390,844]]){
+  canvas.clientWidth=width;canvas.clientHeight=height;
+  globalEvents.get('resize')();
+  window.__lc.draw();
+  const buttons=window.__lc.buttons, map=buttons.find(b=>b.id==='map'),rel=buttons.find(b=>b.id==='rel');
+  assert.ok(map&&rel,'map and reload must be visible at '+width+'x'+height);
+  for(const b of buttons){
+    if(b===map||b===rel)continue;
+    assert.ok(!overlaps(rel,b),'reload touch region overlaps '+b.id+' at '+width+'x'+height);
+    if(width>height)assert.ok(!overlaps(map,b),'map touch region overlaps '+b.id+' at '+width+'x'+height);
+  }
+  assert.ok(!overlaps(map,rel),'reload touch region overlaps minimap at '+width+'x'+height);
+  game.P.slots[0].ammo=1;game.P.rel=0;game.P.heal=0;
+  tapButton(rel);assert.ok(game.P.rel>0,'reload tap must reload at '+width+'x'+height);
+  assert.equal(window.__lc.s.mapOpen,false,'reload tap cannot open map');
+  tapButton(map);assert.equal(window.__lc.s.mapOpen,true,'map tap must open independently');
+  window.__lc.draw();
+  tapButton(window.__lc.buttons.find(b=>b.id==='mapClose'));
+  assert.equal(window.__lc.s.mapOpen,false);
+}
+console.log('HUD rotation and independent map/reload touch targets passed at 10 screen sizes.');

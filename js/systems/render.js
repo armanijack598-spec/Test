@@ -546,7 +546,16 @@ function hud(){
  text(`${alive} alive   ${P.kills} KO`,12,20,short?14:18);
  const z=zone;text(z.phase>=ZR.length?'Final circle':z.shrinking?`Storm closing ${Math.ceil(z.t)}s`:`Storm moves in ${Math.ceil(z.t)}s`,12,42,12,'#d9c9ff');
  feed.slice(0,2).forEach((f,i)=>text(f.s,12,62+i*16,11));
- const m=Math.min(portrait?96:short?86:120,W_*.23),mx=W_-m-10,my=8,k=m/W;
+ const right=W_-48,base=H_-132,rad=short?25:30,actionRadius=short?34:40;
+ const rowGap=short?68:78,columnGap=portrait?76:short?96:92;
+ // Reserve room for the minimap caption and the expanded touch hitboxes.
+ // Compact landscape uses a third action column instead of stacking reload
+ // into the map. Very short displays also shift the heal/interaction row.
+ const mapLimit=portrait?Infinity:Math.max(44,base-actionRadius-30);
+ const m=Math.min(portrait?96:short?86:120,W_*.23,mapLimit),mx=W_-m-10,my=8;
+ const mapBottom=my+m+22;
+ const compactReload=!portrait&&base-2*rowGap-rad-6<mapBottom;
+ const compactHeal=!portrait&&base-rowGap-rad-6<mapBottom;
  mapGraphic(mx,my,m);
  text('MAP',mx+m/2,my+m-8,9,'#fff','center');
  const local=ctx.DISTRICTS.find(d=>Math.hypot(P.x-d.x*W,P.y-d.y*W)<=d.radius);
@@ -576,15 +585,14 @@ function hud(){
  }
 
  const btn=(id,x,y,rad,label,sub,act,ring=0)=>{x=Math.max(rad+4,Math.min(W_-rad-4,x));y=Math.max(rad+4,Math.min(H_-rad-4,y));buttons.push({id,x:x-rad,y:y-rad,w:rad*2,h:rad*2,act});circ(x,y,down(id)?rad*.94:rad,'rgba(16,32,28,.88)');if(ring){g.strokeStyle='#8ee36b';g.lineWidth=4;g.beginPath();g.arc(x,y,rad-2,-TAU/4,-TAU/4+TAU*ring);g.stroke()}text(label,x,y-6,12,'#f3f1e4','center');if(sub)text(sub,x,y+9,9,'#b9c9bd','center')};
- const right=W_-48,base=H_-132,rad=short?25:30,held=activeItem(P);
- const actionRadius=short?34:40;
+ const held=activeItem(P);
  if(isGun(held)){const a=AMMO_TYPES[ctx.GUNS[held.k].ammoType];text(held.ammo+' / '+reserveFor(P,held)+' '+a.label, W_/2,sy-12,12,a.color,'center');}
  if(isGun(held))btn('fire',right,base,actionRadius,'FIRE','',null);
  else if(held)btn('useItem',right,base,actionRadius,P.heal&&held.type==='med'?'USING…':'USE',itemName(held),()=>ctx.useSelected(P),P.heal&&held.type==='med'?1-P.heal/HEAL:0);
- btn('heal',right,base-(short?68:78),rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
- btn('rel',right,base-(short?136:156),rad,'Reload','',()=>reload(P));
- btn('aim',right-(portrait?70:short?82:92),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
- const c=nearbyChest(P),l=nearGun(P),locked=c?.vault&&!ctx.vaultStatus(P,c).every(r=>r.done);if(c&&(!locked||!l))btn('openChest',right-(portrait?76:short?82:92),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Opening':'OPEN',c.vault?'Exotic vault':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/.72:0);else if(l)btn('take',right-(portrait?76:short?82:92),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
+ btn('heal',right-(compactHeal?columnGap:0),base-rowGap,rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
+ btn('rel',compactReload?right-2*columnGap:right,compactReload?base:base-2*rowGap,rad,'Reload','',()=>reload(P));
+ btn('aim',right-(portrait?70:columnGap),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
+ const c=nearbyChest(P),l=nearGun(P),locked=c?.vault&&!ctx.vaultStatus(P,c).every(r=>r.done);if(c&&(!locked||!l))btn('openChest',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Opening':'OPEN',c.vault?'Exotic vault':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/.72:0);else if(l)btn('take',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
   return { draw, get buttons(){return buttons;} };
