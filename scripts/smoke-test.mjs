@@ -1,5 +1,5 @@
 import {islandContains,projectToIsland} from '../js/systems/island.js';
-import {W,N,AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../js/config.js';
+import {W,N,AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf} from '../js/config.js';
 import assert from 'node:assert/strict';
 import {MAP_BUDGET} from '../js/systems/match.js';
 
@@ -220,62 +220,44 @@ for(const rare of [false,true]){
 }
 console.log('Chest supply and reserve integration passed.');
 
-// Every exotic has its own single-use terminal with contestant-specific requirements.
+// Rotating encounter stations, personal progression, interruption and one-time reward.
 window.__lc.start('works');
 const vaults=game.loot.filter(l=>l.vault);
-assert.equal(vaults.length,VAULT_CHALLENGES.length);assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,VAULT_CHALLENGES.length);
-assert.deepEqual(vaults.map(l=>l.challenge.weapon).sort(),VAULT_CHALLENGES.map(l=>l.weapon).sort());
-assert.ok(vaults.every(l=>GUNS[l.challenge.weapon].exotic));
-const frost=vaults.find(l=>l.poi==='works');
-for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(W-200,W-200,W,60));e.think=999;e.goal=null;e.target=null;}
-game.P.x=frost.x;game.P.y=frost.y;
-window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(frost.opened,false,'locked vault rejects interaction');
-const localChests=game.loot.filter(l=>l.type==='chest'&&l.poi==='works'&&!l.rare).slice(0,frost.challenge.chests);
-for(const local of localChests){
-  game.P.x=local.x;game.P.y=local.y;window.__lc.openChest(local);
-  for(let i=0;i<50;i++)window.__lc.step(1/60);
-  assert.ok(local.opened);
+assert.equal(vaults.length,6);
+assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,6);
+assert.deepEqual(['standard','dynamic','hidden'].map(g=>vaults.filter(v=>v.challenge.group===g).length),[3,2,1]);
+assert.ok(vaults.every(v=>GUNS[v.challenge.weapon].exotic&&v.nodes.length===3&&v.nodes.every(n=>game.loot.includes(n))));
+const core=vaults.find(l=>l.challenge.group==='standard');
+for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(core.x<W/2?W-200:200,core.y<W/2?W-200:200,W,60));e.think=999;e.goal=null;e.target=null;}
+game.zone.t=999;game.P.x=core.x;game.P.y=core.y;game.P.armor=100;
+window.__lc.openChest(core);for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.equal(core.opened,false,'locked core rejects early claim');
+let actions=0;
+while(game.P.encounters?.[core.poi]?.index!==core.challenge.steps.length){
+  const target=window.__lc.encounterTarget(game.P,core);
+  assert.ok(target&&actions++<12,'every stage offers a valid target');
+  game.P.x=target.x;game.P.y=target.y;
+  assert.ok(window.__lc.canOpenVault(game.P,target));
+  window.__lc.openChest(target);
+  for(let i=0;i<Math.ceil(window.__lc.interactionSeconds(game.P,target)*60)+2;i++)window.__lc.step(1/60);
+  assert.equal(core.opened,false,'stages cannot grant the final reward');
 }
-const remoteChest=game.loot.find(l=>l.type==='chest'&&l.poi!=='works'&&l.poi&&!l.rare);
-game.P.x=remoteChest.x;game.P.y=remoteChest.y;window.__lc.openChest(remoteChest);
-for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.ok(remoteChest.opened);
-game.P.x=frost.x;game.P.y=frost.y;game.P.armor=100;
-game.zone.t=999; // isolate the long objective from a randomly selected storm
-window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(frost.opened,false,'chests and shield alone do not satisfy the time requirement');
-while(game.time<frost.challenge.time+.2)window.__lc.step(1/30);
-assert.ok(game.P.poiTime.works>=frost.challenge.dwell);
-game.P.armor=frost.challenge.shield-1;
-window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(frost.opened,false,'shield remains a live requirement');
-game.P.armor=100;window.__lc.openChest(frost);
-for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(frost.opened,false,'vault cannot use ordinary .72s chest channel');
+assert.equal(window.__lc.canOpenVault(game.ents[1],core),false,'progress is personal');
+game.P.x=core.x;game.P.y=core.y;
+window.__lc.openChest(core);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(game.P.vaultChannel,true);
-// A hit interrupts the channel even if the armor requirement remains met.
 game.shots.push({x:game.P.x,y:game.P.y,vx:0,vy:0,life:1,dmg:1,own:game.ents[1]});
 window.__lc.step(1/60);window.__lc.step(1/60);
-assert.equal(game.P.vaultChannel,false);assert.equal(frost.opened,false);
-game.P.armor=100;window.__lc.openChest(frost);
-for(let i=0;i<Math.ceil(chestOpenSeconds(frost)*60)+2;i++)window.__lc.step(1/60);
-assert.ok(frost.opened);
+assert.equal(game.P.vaultChannel,false);assert.equal(core.opened,false);
+window.__lc.openChest(core);
+for(let i=0;i<Math.ceil(window.__lc.interactionSeconds(game.P,core)*60)+2;i++)window.__lc.step(1/60);
+assert.ok(core.opened);
 assert.equal(game.P.vaultChannel,false);
-const exotic=game.loot.find(l=>l.type==='gun'&&l.gun.k==='frostbite');
-assert.ok(exotic&&window.__lc.inventory.takeItem(game.P,exotic,true),'vault unlock grants its unique manual pickup');
-assert.ok(!game.loot.includes(frost),'vault consumed once');
-// Credit actual damage rather than displayed overkill; both contestants must
-// be in the same location for a local-combat objective.
-const localOpponent=game.ents[1];localOpponent.x=frost.x;localOpponent.y=frost.y;localOpponent.hp=10;localOpponent.armor=0;
-const prevLocalDamage=game.P.poiDamage?.works||0,prevLocalKills=game.P.poiKills?.works||0;
-game.shots.push({x:frost.x,y:frost.y,vx:0,vy:0,life:1,dmg:200,own:game.P});
-window.__lc.step(1/60);
-assert.equal(game.P.poiDamage.works,prevLocalDamage+10,'local damage credit caps at actual damage');
-assert.equal(game.P.poiKills.works,prevLocalKills+1,'local elimination credit');
-
-window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,VAULT_CHALLENGES.length);
-assert.ok(!game.P.poiChests,'POI challenge progress resets');
+const exotic=game.loot.find(l=>l.type==='gun'&&l.gun.k===core.challenge.weapon);
+assert.ok(exotic&&window.__lc.inventory.takeItem(game.P,exotic,true),'exotic awarded as manual pickup');
+assert.ok(!game.loot.includes(core)&&core.nodes.every(n=>!game.loot.includes(n)));
+window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,6);
+assert.ok(!game.P.encounters,'encounter progress resets');
 const baselineScale=game.scale;game.P.slots[1]={k:'sniper_rare',ammo:5};
 window.__lc.selectSlot(1);for(let i=0;i<70;i++)window.__lc.draw();
 assert.ok(Math.abs(game.zoom-baselineScale*.72)<.015,'all sniper rarities zoom out on equip');
@@ -374,21 +356,6 @@ for(const [width,height] of [[640,240],[568,280],[568,320],[640,360],[844,390],[
 }
 console.log('HUD rotation and independent map/reload touch targets passed at 10 screen sizes.');
 
-
-// Each exotic has distinct, independently enforced requirements.
-for(const r of VAULT_CHALLENGES){
-  const participant={poiChests:{[r.poi]:r.chests,other:r.foreign},poiTime:{[r.poi]:r.dwell},armor:r.shield,kills:r.kills,poiKills:{[r.poi]:r.localKills},poiDamage:{[r.poi]:r.localDamage},ammoReserve:r.ammo?{[r.ammo.id]:r.ammo.amount}:{}};
-  assert.ok(vaultRequirements(r,participant,r.time).every(c=>c.done),r.weapon+' should unlock at exact goal');
-  assert.ok(vaultRequirements(r,participant,r.time-1).some(c=>!c.done),r.weapon+' cannot unlock before time gate');
-  const missing={...participant,poiChests:{[r.poi]:r.chests-1,other:r.foreign}};
-  assert.ok(vaultRequirements(r,missing,r.time).some(c=>!c.done),r.weapon+' requires local chests');
-  for(const [field,goal] of [['armor',r.shield],['kills',r.kills],['poiKills',r.localKills],['poiDamage',r.localDamage],['ammoReserve',r.ammo?.amount]]){
-    if(!goal)continue;
-    const value=field==='ammoReserve'?{[r.ammo.id]:goal-1}:field.startsWith('poi')?{[r.poi]:goal-1}:goal-1;
-    assert.ok(vaultRequirements(r,{...participant,[field]:value},r.time).some(c=>!c.done),r.weapon+' requires '+field);
-  }
-}
-console.log('All nine exotic vault conditions passed at boundary values.');
 
 // Mode integration: distinct team counts, AI teammates, victory after team
 // elimination, altered storm cadence and boss loadout.

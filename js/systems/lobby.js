@@ -1,4 +1,4 @@
-import {W,GUNS,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../config.js';
+import {W,GUNS,VAULT_CHALLENGES} from '../config.js';
 import { COSMETICS,TIERS,COSMETIC_KINDS } from './profile.js';
 import {DISTRICTS,buildPOILayout} from './pois.js';
 import {drawBack,drawTrail} from "./cosmetic-art.js";
@@ -86,7 +86,7 @@ export function createLobbyUI({profile}){
     islandPreview(d);
     if($('lobby-practice-status'))$('lobby-practice-status').hidden=!$('practice-mode')?.checked;
     const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
-    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',vaultRequirements(v).map(r=>r.goal+r.suffix+' '+r.name.toLowerCase()).join(' · ')+' · '+chestOpenSeconds({vault:true})+'s uninterrupted unlock'));}}
+    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' · '+v.title),el('span',v.steps.map(r=>r.label).join(' → ')+' · Rotates each match; all nine in practice'));}}
   }
   const deployment=$('deployment');
   if(deployment){

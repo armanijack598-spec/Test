@@ -1,7 +1,8 @@
 import {modeFor,allied,remainingTeams} from './systems/modes.js';
 import {createProfile} from './systems/profile.js';
+import {createEncounterSystem,chooseEncounters,objectiveItem} from './systems/encounters.js';
 import {createLobbyUI} from './systems/lobby.js';
-import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds } from "./config.js";
+import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,chestOpenSeconds } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
 import {islandContains,projectToIsland,islandSegmentClear} from "./systems/island.js";
 import { createWorld } from "./systems/world.js";
@@ -38,7 +39,7 @@ const runtimeContext = {
   get ents(){return ents}, get P(){return P}, get zone(){return zone},
   get loot(){return loot}, get bushes(){return bushes}, get shots(){return shots},
   get fx(){return fx}, get feed(){return feed}, get time(){return time},
-  hitsWall, lineClear:world.lineClear, dropPoint:(e,p)=>p.x>=16&&p.y>=16&&p.x<=W-16&&p.y<=W-16&&!hitsWall(p.x,p.y,12)&&world.lineClear(e,p)?p:e, move, visibleToPlayer, canOpenVault, onDamage:recordVaultCombat, end: (...args)=>end(...args)
+  hitsWall, lineClear:world.lineClear, dropPoint:(e,p)=>p.x>=16&&p.y>=16&&p.x<=W-16&&p.y<=W-16&&!hitsWall(p.x,p.y,12)&&world.lineClear(e,p)?p:e, move, visibleToPlayer, canOpenVault, encounterTarget:(e,c)=>encounters.next(e,c), onDamage:recordVaultCombat, end: (...args)=>end(...args)
 };
 const combat = createCombatSystem(runtimeContext);
 const {HEAL,reload,fire,startHeal,swap,hurt,explode,impact}=combat;
@@ -48,7 +49,7 @@ const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
   get P(){return P}, get viewer(){return state==="spectate"?spectator:P.hp>0?P:ents.find(e=>e.hp>0&&allied(P,e))||P}, get mode(){return currentMode}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
-  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, vaultStatus, get nextResupply(){return nextResupply},
+  get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, vaultStatus, canOpenVault, encounterTarget:(e,c)=>encounters.next(e,c), get nextResupply(){return nextResupply},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
   get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, get waypoint(){return waypoint}, setWaypoint, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
@@ -61,13 +62,31 @@ renderContext.circ=circ;renderContext.rect=rect;renderContext.text=text;
 const {gun,pickGun,rarityPick,rarityGun}=createLootTools(GUNS,RARITIES,ODDS,rnd);
 const RESUPPLY_TIMES=[35,105];
 let chests=[],activeChest=null,openingChest=null,resupplyIndex=0,nextResupply=RESUPPLY_TIMES[0];
+const encounters=createEncounterSystem({
+  mode:()=>currentMode,time:()=>time,dist,
+  inRange:(e,c)=>dist(e,c)<96&&world.lineClear(e,c),
+  remove(v){for(const item of [v,...v.nodes]){const i=loot.indexOf(item);if(i>=0)loot.splice(i,1);}}
+});
+const interactionSeconds=(e,c)=>objectiveItem(c)?encounters.duration(e,c):chestOpenSeconds(c);
+function objectiveFeedback(e,c,result){
+ if(!result.core)return;
+ if(e===P&&!result.reward){
+   const label=result.reset?'Incorrect sequence · encounter reset':encounters.status(e,c).filter(r=>!r.done).at(-1)?.label||'Return to claim your exotic';
+   feed.unshift({s:result.core.challenge.title+' · '+label,t:5});feed.length=Math.min(feed.length,4);
+   fx.push({x:c.x,y:c.y,vx:0,vy:0,t:.6,col:result.reset?'#ff8b7a':result.core.challenge.color,shape:'ring'});
+ }
+}
+
 function addChests(spots){openingChest=null;activeChest=null;resupplyIndex=0;nextResupply=RESUPPLY_TIMES[0];chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
 
-function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd&&world.lineClear(e,c)){bd=d;best=c}}return best}
-function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96||!world.lineClear(P,c)||!canOpenVault(P,c))return;openingChest={chest:c,t:0,damageSerial:P.damageSerial||0};P.vaultChannel=!!c.vault;}
+function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened||c.cancelled)continue;const d=dist(e,c);if(d<bd&&world.lineClear(e,c)){bd=d;best=c}}return best}
+function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96||!world.lineClear(P,c)||!canOpenVault(P,c))return;openingChest={chest:c,t:0,duration:interactionSeconds(P,c),damageSerial:P.damageSerial||0};P.vaultChannel=objectiveItem(c);}
 function finishChestOpen(c,e){
   if(!c||c.opened||e.hp<=0||!chests.includes(c)||!world.lineClear(e,c)||!canOpenVault(e,c))return;
-  c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);
+  if(objectiveItem(c)){
+    const result=encounters.complete(e,c);objectiveFeedback(e,c,result);
+    if(!result.reward||!encounters.claim(result.core))return;
+  }else{c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);}
   const drops=[];
   if(c.poi&&!c.vault&&!c.rare&&!c.resupply){e.poiChests??={};e.poiChests[c.poi]=(e.poiChests[c.poi]||0)+1;}
   if(c.vault){
@@ -100,41 +119,54 @@ function finishChestOpen(c,e){
 }
 function updateBotChest(e,dt){
   const c=e.goal?.chest;
-  if(!c||c.opened||!canOpenVault(e,c)||e.urgent||e.target?.hp>0||dist(e,c)>64||!world.lineClear(e,c)||openingChest?.chest===c){
+  if(!c||c.opened||!canOpenVault(e,c)||e.urgent||e.target?.hp>0||dist(e,c)>64||!world.lineClear(e,c)||(!objectiveItem(c)&&openingChest?.chest===c)){
     e.chestProgress=null;e.vaultChannel=false;return;
   }
-  if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0,damageSerial:e.damageSerial||0};
-  if(c.vault&&(e.damageSerial||0)!==e.chestProgress.damageSerial){e.chestProgress=null;e.vaultChannel=false;return;}
-  e.vaultChannel=!!c.vault;
+  if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0,duration:interactionSeconds(e,c),damageSerial:e.damageSerial||0};
+  if(objectiveItem(c)&&(e.damageSerial||0)!==e.chestProgress.damageSerial){e.chestProgress=null;e.vaultChannel=false;return;}
+  e.vaultChannel=objectiveItem(c);
   e.chestProgress.t+=dt;
-  if(e.chestProgress.t>=chestOpenSeconds(c)){e.chestProgress=null;e.vaultChannel=false;finishChestOpen(c,e);}
+  if(e.chestProgress.t>=e.chestProgress.duration){e.chestProgress=null;e.vaultChannel=false;finishChestOpen(c,e);}
 }
 function updateChestOpening(dt){
   if(!openingChest)return;
   const c=openingChest.chest;
   const cancel=()=>{openingChest=null;P.vaultChannel=false;};
-  if(P.hp<=0||state!=='play'||dist(P,c)>(c.vault?96:122)||!world.lineClear(P,c)||!canOpenVault(P,c)||(c.vault&&(P.damageSerial||0)!==openingChest.damageSerial)){cancel();return;}
+  if(P.hp<=0||state!=='play'||dist(P,c)>(objectiveItem(c)?95:122)||!world.lineClear(P,c)||!canOpenVault(P,c)||(objectiveItem(c)&&(P.damageSerial||0)!==openingChest.damageSerial)){cancel();return;}
   openingChest.t+=dt;
-  if(openingChest.t>=chestOpenSeconds(c)){cancel();finishChestOpen(c,P);playCue('chest');}
+  if(openingChest.t>=openingChest.duration){cancel();finishChestOpen(c,P);playCue('chest');}
 }
 
-// Six original POI-specific vaults. Conditions belong to each contestant and
-// reset every match; each terminal can be claimed only once.
+// Each match activates six encounters, with all nine available in practice.
+// A Juggernaut match can only place encounters inside its smaller starting zone.
 function addVaults(){
-  for(const challenge of VAULT_CHALLENGES){
-    const site=mapLayout.sites.find(d=>d.id===challenge.poi);
-    let p={x:site.cx,y:site.cy};
-    if(hitsWall(p.x,p.y,28)||loot.some(l=>dist(p,l)<70)){
-      p=null;
-      for(let r=65;r<=190&&!p;r+=25)for(let j=0;j<12;j++){
-        const a=j*TAU/12,q={x:site.cx+Math.cos(a)*r,y:site.cy+Math.sin(a)*r};
-        if(!hitsWall(q.x,q.y,28)&&!loot.some(l=>dist(q,l)<65)){p=q;break;}
+  const chosen=chooseEncounters({random:()=>rnd(0,1),practice:practiceMode,boss:currentMode.boss,eligible:r=>{
+    const d=mapLayout.sites.find(s=>s.id===r.poi);return d&&dist({x:d.cx,y:d.cy},zone)<zone.r-730;
+  }});
+  const cores=[];
+  for(const challenge of chosen){
+    const site=mapLayout.sites.find(d=>d.id===challenge.poi),placed=[];
+    function position(angle,radius){
+      for(let n=0;n<72;n++){
+        const a=angle+(n%12)*TAU/12,r=radius+(Math.floor(n/12)%2?1:-1)*Math.floor(n/12)*30;
+        const p={x:site.cx+Math.cos(a)*Math.max(0,r),y:site.cy+Math.sin(a)*Math.max(0,r)};
+        if(dist(p,{x:site.cx,y:site.cy})>site.radius-45||hitsWall(p.x,p.y,35)||loot.some(l=>dist(p,l)<72)||placed.some(l=>dist(p,l)<120)||bushes.some(b=>dist(p,b)<b.r+30))continue;
+        placed.push(p);return p;
       }
+      for(let y=-600;y<=600;y+=45)for(let x=-600;x<=600;x+=45){
+        const p={x:site.cx+x,y:site.cy+y};
+        if(Math.hypot(x,y)>site.radius-45||hitsWall(p.x,p.y,35)||loot.some(l=>dist(p,l)<65)||placed.some(l=>dist(p,l)<120)||bushes.some(b=>dist(p,b)<b.r+30))continue;
+        placed.push(p);return p;
+      }
+      return null;
     }
-    if(!p)throw new Error('No clear POI vault position');
-    const c={...p,type:'vault',vault:true,challenge,poi:challenge.poi,opened:false,rare:false};
-    loot.push(c);chests.push(c);
+    const p=position(0,70);if(!p)continue;
+    const nodes=challenge.nodes.map((label,i)=>{const q=position(i*TAU/challenge.nodes.length+.4,385);return q&&{...q,type:'encounter-node',encounterNode:true,poi:challenge.poi,nodeId:i,label,challenge,opened:false};});
+    if(nodes.some(n=>!n))continue;
+    const c={...p,type:'vault',vault:true,challenge,poi:challenge.poi,opened:false,rare:false,nodes};
+    cores.push(c);loot.push(c,...nodes);chests.push(c,...nodes);
   }
+  encounters.reset(cores);
 }
 function trackVaultProgress(dt){
   if(state!=='play'&&state!=='spectate')return;
@@ -154,8 +186,8 @@ function recordVaultCombat(by,target,amount,eliminated){
   by.poiDamage??={};by.poiDamage[site.id]=(by.poiDamage[site.id]||0)+amount;
   if(eliminated){by.poiKills??={};by.poiKills[site.id]=(by.poiKills[site.id]||0)+1;}
 }
-function vaultStatus(e,c){return c?.vault?vaultRequirements(c.challenge,e,time):[];}
-function canOpenVault(e,c){return !c?.vault||vaultStatus(e,c).every(r=>r.done);}
+function vaultStatus(e,c){return objectiveItem(c)?encounters.status(e,c):[];}
+function canOpenVault(e,c){return !objectiveItem(c)||encounters.available(c,e);}
 // Scheduled shared resources appear inside the upcoming safe circle.
 function updateResupply(){
   if(nextResupply==null||time<nextResupply)return;
@@ -343,6 +375,7 @@ const simulation=createSimulationSystem({
 function update(dt){
   const wasShrinking=zone.shrinking;
   trackVaultProgress(dt);
+  if(state==='play'||state==='spectate')encounters.tick(zone);
   simulation.update(dt);
   if(waypoint&&dist(P,waypoint)<45)waypoint=null;
   if(state==='play'||state==='spectate')updateResupply();
@@ -358,6 +391,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-if(typeof process!=='undefined'&&process.versions?.node)window.__lc={step:update,get s(){return{ents,state,zone,P,mode:currentMode,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length},vaults:{spawned:chests.filter(c=>c.vault).length,opened:chests.filter(c=>c.vault&&c.opened).length}}},start:newGame,startEvaluation(modeId='solo'){newGame("random",modeId);evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+if(typeof process!=='undefined'&&process.versions?.node)window.__lc={step:update,get s(){return{ents,state,zone,P,mode:currentMode,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length},vaults:{spawned:chests.filter(c=>c.vault).length,opened:chests.filter(c=>c.vault&&c.opened).length}}},encounterTarget:(e,c)=>encounters.next(e,c),vaultStatus,interactionSeconds,canOpenVault,start:newGame,startEvaluation(modeId='solo'){newGame("random",modeId);evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

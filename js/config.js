@@ -55,34 +55,18 @@ export const SUPPLIES={
 export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,pulse:3,arc:6,burst:8,dmr:6,double_barrel:6,heavy_pistol:8,minigun:2,crossbow:4};
 
 
-export const VAULT_CHALLENGES=[
- {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',chests:4,time:105,dwell:45,kills:2,foreign:1},
- {poi:'works',weapon:'frostbite',name:'Rainwater Works',chests:3,time:90,dwell:50,shield:85,foreign:1},
- {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',chests:3,time:100,dwell:50,localKills:1,foreign:1},
- {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',chests:4,time:115,dwell:50,ammo:{id:'precision',amount:15},foreign:1},
- {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',chests:3,time:100,dwell:45,kills:3,shield:75,foreign:1},
- {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',chests:4,time:105,dwell:55,localDamage:160,foreign:1},
- {poi:'grove',weapon:'prism_weaver',name:'Copper Grove',chests:4,time:105,dwell:45,foreign:2,localDamage:100},
- {poi:'yards',weapon:'gravity_lance',name:'Slate Yards',chests:4,time:110,dwell:50,foreign:1,kills:2,ammo:{id:'precision',amount:12}},
- {poi:'crossing',weapon:'aether_bloom',name:'Willow Crossing',chests:4,time:120,dwell:60,foreign:2,shield:80,localKills:1}
-];
-// Shared by the lobby briefing, HUD, bots and final unlock decision.
-export function vaultRequirements(r,e={},time=0){
- const checks=[];
- const add=(name,value,goal,suffix='')=>{
-   if(!goal)return;
-   const current=Math.max(0,Math.floor((value||0)+1e-8));
-   checks.push({label:name+' '+Math.min(current,goal)+'/'+goal+suffix,name,goal,suffix,done:current>=goal});
- };
- add('Local chests',e.poiChests?.[r.poi],r.chests);
- add('Other POI chests',Object.entries(e.poiChests||{}).reduce((n,[id,v])=>n+(id!==r.poi?v:0),0),r.foreign);
- add('POI time',e.poiTime?.[r.poi],r.dwell,'s');
- add('Match time',time,r.time,'s');
- add('Shield',e.armor,r.shield);
- add('Eliminations',e.kills,r.kills);
- add('Local eliminations',e.poiKills?.[r.poi],r.localKills);
- add('Local damage',e.poiDamage?.[r.poi],r.localDamage);
- if(r.ammo)add(AMMO_TYPES[r.ammo.id].label+' reserve',e.ammoReserve?.[r.ammo.id],r.ammo.amount);
- return checks;
-}
+// Each exotic is earned through an original sequence of physical POI stations.
+// "all" requires every listed station, in any order; a one-target stage is ordered.
+const step=(label,targets,seconds)=>({label,targets,seconds});
+export const VAULT_CHALLENGES=Object.freeze([
+ {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',title:'Solar Array',group:'standard',color:'#ffbf59',nodes:['Generator A','Generator B','Generator C'],window:80,steps:[step('Restore all generators',[0,1,2],2.5),step('Hold reactor charge',[-1],9)]},
+ {poi:'works',weapon:'frostbite',name:'Rainwater Works',title:'Cold Circuit',group:'standard',color:'#8ce9ff',nodes:['Coolant Alpha','Coolant Beta','Coolant Gamma'],window:100,steps:[step('Collect coolant Alpha',[0],2),step('Deliver Alpha to chamber',[-1],2),step('Collect coolant Beta',[1],2),step('Deliver Beta to chamber',[-1],2),step('Collect coolant Gamma',[2],2),step('Freeze chamber',[-1],7)]},
+ {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',title:'Anomaly Trial',group:'dynamic',color:'#bb8dff',nodes:['Void Anchor','Echo Anchor','Rift Anchor'],activeAt:32,window:65,steps:[step('Anchor the rift',[0,1,2],2.5),step('Stabilize the anomaly',[-1],11)]},
+ {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',title:'Storm Synchronization',group:'dynamic',color:'#85baff',nodes:['West antenna','East antenna','Central antenna'],activeAt:40,window:48,steps:[step('Synchronize west antenna',[0],3),step('Synchronize east antenna',[1],3),step('Synchronize central antenna',[2],3),step('Receive the storm charge',[-1],6)]},
+ {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',title:'Guardian Trial',group:'dynamic',color:'#ff8759',nodes:['Ember seal','Sun seal','Ash seal'],activeAt:38,window:75,steps:[step('Awaken the ember seal',[0],3),step('Break the sun seal',[1],4),step('Resolve the ash seal',[2],4),step('Endure the guardian charge',[-1],10)]},
+ {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',title:'Arc Network',group:'standard',color:'#f49aff',nodes:['Node A','Node B','Node C'],resetOnWrong:true,window:65,steps:[step('Route power: B',[1],2),step('Route power: A',[0],2),step('Route power: C',[2],2),step('Test repaired circuit',[-1],6)]},
+ {poi:'grove',weapon:'prism_weaver',name:'Copper Grove',title:'Prism Alignment',group:'hidden',color:'#9cf3d7',nodes:['Amber prism','Jade prism','Violet prism'],resetOnWrong:true,window:70,steps:[step('Align violet prism',[2],2),step('Align amber prism',[0],2),step('Align jade prism',[1],2),step('Focus the beam',[-1],6)]},
+ {poi:'yards',weapon:'gravity_lance',name:'Slate Yards',title:'Counterweight Balance',group:'standard',color:'#c2a6ff',nodes:['Light counterweight','Heavy counterweight','Balance lever'],window:90,steps:[step('Collect light counterweight',[0],2),step('Install light counterweight',[-1],2),step('Collect heavy counterweight',[1],3),step('Install heavy counterweight',[-1],3),step('Balance gravity lever',[2],4),step('Stabilize platform',[-1],6)]},
+ {poi:'crossing',weapon:'aether_bloom',name:'Willow Crossing',title:'Aether Garden',group:'hidden',color:'#ffa8d8',nodes:['Seed cache A','Seed cache B','Seed cache C'],window:105,steps:[step('Collect seed A',[0],2),step('Plant seed A',[-1],2),step('Collect seed B',[1],2),step('Plant seed B',[-1],2),step('Collect seed C',[2],2),step('Nurture the garden',[-1],10)]}
+].map(r=>Object.freeze({...r,nodes:Object.freeze(r.nodes),steps:Object.freeze(r.steps.map(s=>Object.freeze({...s,targets:Object.freeze(s.targets)})))})));
 export const chestOpenSeconds=c=>c?.vault?4.5:.72;
