@@ -1,4 +1,5 @@
 import {COAST,islandContains} from "./island.js";
+import {paintTerrain,paintStreams,nearStream} from "./terrain.js";
 import {drawBack,drawTrail,drawWrap} from "./cosmetic-art.js";
 import {allied,remainingTeams} from "./modes.js";
 import {AMMO_TYPES,ammoTypeOf,chestOpenSeconds} from '../config.js';
@@ -34,12 +35,12 @@ export function buildGroundDecor(layout,{buildings=[],walls=[],bushes=[]}={}){
       const x=cx+Math.cos(angle)*rx*d,y=cy+Math.sin(angle)*ry*d;
       const r=11+rand()*8,variant=Math.floor(rand()*3),rotation=rand()*Math.PI*2;
       if(n?.kind==='grassbank'&&overlapsPond(x,y,r+10,n))continue;
-      if(!islandContains(x,y,layout.size,r)||!clear(x,y,r))continue;
+      if(!islandContains(x,y,layout.size,r)||nearStream(x,y,layout.size,r)||!clear(x,y,r))continue;
       decor.push({x,y,r,kind,variant,rotation,region});added++;
     }
   }
   for(const d of layout.sites)scatter(d.cx,d.cy,d.w*.56,d.h*.56,28,siteVegetation[d.theme]||'tufts',d.id);
-  for(const n of layout.natural)scatter(n.x,n.y,n.rx,n.ry,24,n.kind==='ridge'?'shale':n.kind==='grassbank'?'reeds':'clover',n.kind,n);
+  for(const n of layout.natural)scatter(n.x,n.y,n.rx,n.ry,24,['ridge','snowfield'].includes(n.kind)?'shale':n.kind==='dunes'?'succulents':n.kind==='grassbank'?'reeds':'clover',n.kind,n);
   return decor;
 }
 export function createRenderer(ctx) {
@@ -266,11 +267,11 @@ export function createRenderer(ctx) {
     const trace=r=>{g.beginPath();g.moveTo(r.points[0].x,r.points[0].y);for(const p of r.points.slice(1))g.lineTo(p.x,p.y);};
     // Draw each material across the entire network before the next layer:
     // shoulders, road edge, asphalt and a center marking through every bend.
-    for(const [width,color] of [[116,'#626d55'],[104,'#c8c2ab'],[96,'#a6a99e']]){
-      g.lineWidth=width;g.strokeStyle=color;for(const r of visible){trace(r);g.stroke();}
+    for(const [extra,major,minor] of [[12,'#55634f','#876f48'],[0,'#c2baa0','#d7bd85'],[-8,'#9fa39b','#be9d66']]){
+      for(const r of visible){g.lineWidth=r.width+extra;g.strokeStyle=r.major?major:minor;trace(r);g.stroke();}
     }
     g.lineCap='butt';g.lineWidth=4;g.strokeStyle='#e0d4a4';g.setLineDash([34,32]);
-    for(const r of visible){
+    for(const r of visible.filter(r=>r.major)){
       // Keep junction centers clear of lane markings.
       const pts=r.points,a=pts[0],b=pts[1],z=pts.at(-1),y=pts.at(-2);
       const inset=(p,q)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);return {x:p.x+(q.x-p.x)*90/d,y:p.y+(q.y-p.y)*90/d};};
@@ -335,14 +336,33 @@ export function createRenderer(ctx) {
     g.restore();
   }
   function biomeGround(g,layout,ox=0,oy=0,k=1){
-    g.save();g.globalAlpha=.55;
-    for(const b of layout.biomes||[]){g.beginPath();g.ellipse(ox+b.x*k,oy+b.y*k,b.rx*k,b.ry*k,.1,0,Math.PI*2);g.fillStyle=b.col;g.fill();}
+    paintTerrain(g,ox,oy,layout.size*k);
+  }
+  const wildernessColors={ridge:'#a49a78',woodland:'#446e4b',grassbank:'#86a66d',snowfield:'#dce6de',dunes:'#d3af6d'};
+  function organicPath(g,x,y,rx,ry,angle,phase=0){
+    g.beginPath();const c=Math.cos(angle),s=Math.sin(angle);
+    for(let i=0;i<44;i++){const a=i*Math.PI/22,f=1+.14*Math.sin(a*3+phase)+.07*Math.cos(a*7-phase),u=Math.cos(a)*rx*f,v=Math.sin(a)*ry*f;
+      const px=x+u*c-v*s,py=y+u*s+v*c;i?g.lineTo(px,py):g.moveTo(px,py);}
+    g.closePath();
+  }
+  function wildernessShape(g,n,ox=0,oy=0,k=1){
+    const {x,y,rx,ry,kind,angle}=n,phase=(x+y)*.013;
+    const cx=ox+x*k,cy=oy+y*k;
+    g.save();
+    for(const [scale,alpha] of [[1.16,.22],[1.04,.36],[.9,.86]]){
+      organicPath(g,cx,cy,rx*k*scale,ry*k*scale,angle,phase);g.fillStyle=wildernessColors[kind];g.globalAlpha=alpha;g.fill();
+    }
+    if(['ridge','dunes','snowfield'].includes(kind)){
+      for(let i=1;i<=4;i++){organicPath(g,cx,cy,rx*k*(.88-i*.14),ry*k*(.88-i*.14),angle,phase);g.strokeStyle=kind==='snowfield'?'#8aa8a6':kind==='dunes'?'#a27a47':'#736c57';g.globalAlpha=.4;g.lineWidth=Math.max(.5,7*k);g.stroke();}
+    }else if(kind==='woodland'){
+      for(let i=0;i<22;i++){const a=i*2.39996,r=.13+.64*Math.sqrt(i/22),px=cx+Math.cos(a)*rx*k*r,py=cy+Math.sin(a)*ry*k*r;
+        g.fillStyle=i%3?'#315a3e':'#6a8b51';g.globalAlpha=.63;g.beginPath();g.ellipse(px,py,(32+i%4*13)*k,(25+i%5*9)*k,a,0,Math.PI*2);g.fill();}
+    }
     g.restore();
   }
   function naturalGround(n){
-    const g=ctx.g,{x,y,rx,ry,kind}=n;g.fillStyle=kind==='ridge'?'#a6977a':kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(x,y,rx,ry,.16,0,Math.PI*2);g.fill();
-    g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();
-    if(kind==='grassbank')drawPond(n);
+    wildernessShape(ctx.g,n);
+    if(n.kind==='grassbank')drawPond(n);
   }
   let decoratedLayout,groundDecor=[];
   function vegetation(layout,seen){
@@ -354,15 +374,15 @@ export function createRenderer(ctx) {
   }
   function districtGround(g,d,ox,oy,k){
     const palette={grove:'#a4c875',gardens:'#b2d47d',works:'#b7c7bd',yards:'#b7bdb4',crossing:'#dfc99b',station:'#dac6a1',basin:'#efd08d',quarry:'#c7b69a',relay:'#c4d5d6'};
-    g.save();g.translate(ox+d.cx*k,oy+d.cy*k);g.scale(k,k);
-    g.beginPath();
-    for(let i=0;i<48;i++){
-      const a=i*Math.PI/24,shape=1+.045*Math.sin(a*5+d.cx)+.025*Math.cos(a*7+d.cy);
-      const x=Math.cos(a)*d.w*.64*shape,y=Math.sin(a)*d.h*.64*shape;
-      if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+    g.save();const x=ox+d.cx*k,y=oy+d.cy*k,phase=d.cx*.017;
+    // Settlement ground blends into the surrounding biome instead of a uniform
+    // circular plot, with a stronger core around the actual buildings.
+    const angle=Math.sin(d.cx*.001+d.cy*.001)*.24;
+    for(const [factor,alpha] of [[1.04,.16],[.94,.24],[.84,.58]]){
+      organicPath(g,x,y,d.w*.63*k*factor,d.h*.63*k*factor,angle,phase);
+      g.fillStyle=palette[d.theme]||d.ground;g.globalAlpha=alpha;g.fill();
     }
-    g.closePath();g.fillStyle=palette[d.theme]||d.ground;g.fill();
-    g.strokeStyle='#506c3d';g.lineWidth=5;g.stroke();g.restore();
+    g.restore();
   }
   function siteGround(d){
     const g=ctx.g;// Organic, deterministic district silhouettes, shared with the overview.
@@ -373,9 +393,10 @@ export function createRenderer(ctx) {
     }else if(['quarry','basin'].includes(d.theme)){
       for(let i=0;i<28;i++){const x=d.x0+35+(i*139)% (d.w-80),y=d.y0+35+(i*229)%(d.h-80);
         rect(x,y,38+(i%6)*9,3,'#75644c',2);rect(x+4,y+4,24,2,'#ead3a5',2);}
-    }else{
-      for(let x=d.x0+36;x<d.x0+d.w-30;x+=120)rect(x,d.y0+25,2,d.h-50,'#596362',0);
-      for(let y=d.y0+36;y<d.y0+d.h-30;y+=120)rect(d.x0+25,y,d.w-50,2,'#596362',0);
+    }else if(['yards','works','station','industry','research','relay','harbor'].includes(d.theme)){
+      // Painted maintenance lines remain within the developed core, not the wilderness.
+      for(let x=d.cx-205;x<d.cx+205;x+=102)rect(x,d.cy-220,2,440,'#596362',0);
+      for(let y=d.cy-205;y<d.cy+205;y+=102)rect(d.cx-220,y,440,2,'#596362',0);
     }
     g.restore();
   }
@@ -512,12 +533,14 @@ function draw(){
  const vw=W_/2/zoom+80,vh=H_/2/zoom+80,seen=(x,y,m=0)=>Math.abs(x-cam.x)<vw+m&&Math.abs(y-cam.y)<vh+m;
  g.save();g.translate(W_/2,H_/2);g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
  const nearCoast=!islandContains(cam.x,cam.y,W,Math.hypot(vw,vh)+220);
- if(nearCoast)islandWater(g,0,0,W);terrain(g,W);
+ if(nearCoast)islandWater(g,0,0,W);
  const layout=ctx.mapLayout;
+ if(!layout)terrain(g,W);
  if(layout){
-  biomeGround(g,layout);if(nearCoast)islandBeach(g,0,0,W);
+  biomeGround(g,layout);g.save();g.globalAlpha=.12;terrain(g,W);g.restore();if(nearCoast)islandBeach(g,0,0,W);
   for(const n of layout.natural||[])if(seen(n.x,n.y,Math.max(n.rx,n.ry)))naturalGround(n);
   for(const d of layout.sites)if(seen(d.cx,d.cy,920))siteGround(d);
+  paintStreams(g,0,0,W);
   streets(layout.roadRoutes,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
   for(const p of layout.props)if(seen(p.x+p.w/2,p.y+p.h/2,Math.max(p.w,p.h)/2))groundProp(p);
   vegetation(layout,seen);
@@ -568,13 +591,14 @@ function mapBase(g,mx,my,m,full,layout){
  islandWater(g,mx,my,m);g.fillStyle='#86b957';g.fillRect(mx,my,m,m);
  if(!layout){islandBeach(g,mx,my,m);g.restore();return;}
  biomeGround(g,layout,mx,my,k);islandBeach(g,mx,my,m);
- for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
+ for(const n of layout.natural||[])wildernessShape(g,n,mx,my,k);
  for(const d of layout.sites)districtGround(g,d,mx,my,k);
  for(const n of layout.natural||[])if(n.kind==='grassbank'){
    const p=pondFor(n);g.fillStyle='#72b2bf';g.beginPath();g.ellipse(mx+p.x*k,my+p.y*k,p.rx*k,p.ry*k,p.angle,0,Math.PI*2);g.fill();
  }
- g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#777f7c';
- for(const r of layout.roadRoutes){g.lineWidth=Math.max(1,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}
+ paintStreams(g,mx,my,m);
+ g.save();g.lineCap='round';g.lineJoin='round';
+ for(const r of layout.roadRoutes){g.strokeStyle=r.major?'#8e887a':'#b49a6b';g.lineWidth=Math.max(.8,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}
  g.restore();
  if(full){
    g.fillStyle='#3b4c4b';

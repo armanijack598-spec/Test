@@ -1,9 +1,10 @@
-import {GUNS,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../config.js';
+import {W,GUNS,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../config.js';
 import { COSMETICS,TIERS,COSMETIC_KINDS } from './profile.js';
-import {DISTRICTS} from './pois.js';
+import {DISTRICTS,buildPOILayout} from './pois.js';
 import {drawBack,drawTrail} from "./cosmetic-art.js";
 import {MODES,modeFor} from "./modes.js";
 import {COAST} from './island.js';
+import {paintTerrain,paintStreams} from './terrain.js';
 export function createLobbyUI({profile}){
   const $=id=>document.getElementById(id),shell=$('lobby-shell');
   if(!shell)return {show(){},render(){},hide(){}};
@@ -38,6 +39,7 @@ export function createLobbyUI({profile}){
     item.appendChild(b);return item;
   }
   // The briefing map is drawn from the same coastline and landmark data as the match.
+  let previewLayout;
   function islandPreview(selected){
     const cv=$('lobby-island'),g=cv?.getContext('2d');if(!g)return;
     const w=cv.width,h=cv.height,size=h*.94,x=(w-size)/2,y=(h-size)/2;
@@ -48,9 +50,15 @@ export function createLobbyUI({profile}){
     const coast=()=>{g.beginPath();for(let i=0;i<COAST.length;i+=3){const p=COAST[i],px=x+p.x*size,py=y+p.y*size;i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();};
     coast();g.fillStyle='#afc28d';g.fill();g.strokeStyle='#ead7a7';g.lineWidth=4;g.stroke();
     g.save();coast();g.clip();
-    const palette=['#d0e4e2','#4d806e','#86a86a','#559d83','#b88d61','#e1b87b'];
-    palette.forEach((c,i)=>{g.fillStyle=c;g.fillRect(x,y+size*i/6,size,size/6+1);});
-    for(const d of DISTRICTS){g.fillStyle=d.color;g.beginPath();g.arc(x+d.x*size,y+d.y*size,9,0,Math.PI*2);g.fill();g.strokeStyle='#e0f5e488';g.lineWidth=1;g.stroke();}
+    paintTerrain(g,x,y,size);
+    previewLayout??=buildPOILayout({W,buildings:[],bushes:[],addWall(){}});
+    const k=size/W;
+    const colors={ridge:'#a69b7b',woodland:'#46714b',grassbank:'#94b077',snowfield:'#e1e9df',dunes:'#d7b06d'};
+    for(const n of previewLayout.natural){g.fillStyle=colors[n.kind];g.beginPath();g.ellipse(x+n.x*k,y+n.y*k,n.rx*k,n.ry*k,n.angle,0,Math.PI*2);g.fill();}
+    paintStreams(g,x,y,size);
+    g.lineCap='round';g.lineJoin='round';
+    for(const route of previewLayout.roadRoutes){g.strokeStyle=route.major?'#a49d87':'#c9b282';g.lineWidth=Math.max(.7,route.width*k);g.beginPath();route.points.forEach((p,i)=>i?g.lineTo(x+p.x*k,y+p.y*k):g.moveTo(x+p.x*k,y+p.y*k));g.stroke();}
+    for(const d of DISTRICTS){g.fillStyle=d.color;g.beginPath();g.arc(x+d.x*size,y+d.y*size,3.5,0,Math.PI*2);g.fill();g.strokeStyle='#e0f5e4';g.lineWidth=.8;g.stroke();}
     g.restore();
     if(selected){const px=x+selected.x*size,py=y+selected.y*size;g.strokeStyle='#fff5bd';g.lineWidth=3;g.beginPath();g.arc(px,py,10,0,Math.PI*2);g.stroke();g.fillStyle='#ffcf63';g.beginPath();g.arc(px,py,4,0,Math.PI*2);g.fill();}
     cv.setAttribute('aria-label',selected?'Island map: '+selected.name+' selected':'Island map: random landing');

@@ -1,4 +1,5 @@
-import {COAST,islandContains,islandPosition} from "./island.js";
+import {COAST,islandContains,islandSegmentClear} from "./island.js";
+import {regionAt,REGIONS,nearStream} from "./terrain.js";
 // Original fixed landmark plans; only loot and outlying scenery vary each match.
 // Coordinates are relative to each POI center in world-space units.
 const original=[
@@ -41,80 +42,99 @@ const additions=[
  ['dunes','Saffron Dunes','lodge',5,'Sandstone shelters'],
  ['signalpoint','Signalpoint','research',6,'Remote antenna station']
 ];
-export const MAP_GRID=6;
-const grid=[
- 'frostport','grove','observatory','works','icebreak','yards',
- 'pinewatch','windmill','mistlake','foundry','snowline','basalt',
- 'gardens','orchard','crossing','archive','harbor','station',
- 'lantern','canal','commons','workshop','boardwalk','ridgegate',
- 'basin','canyon','quarry','marigold','solar','relay',
- 'saltflats','embercamp','oasis','stonefield','dunes','signalpoint'
+// Coordinates are authored on the coast itself, with staggered settlements,
+// uneven gaps, and no underlying rectangular grid. All names/vault IDs survive.
+const positions=[
+ ['frostport',.351,.182],['observatory',.575,.196],['lantern',.437,.297],['snowline',.465,.183],['works',.581,.300],['relay',.674,.204],
+ ['pinewatch',.210,.335],['gardens',.165,.525],['grove',.318,.376],['mistlake',.240,.213],['orchard',.258,.471],['icebreak',.318,.281],
+ ['windmill',.411,.448],['archive',.594,.402],['commons',.547,.556],['workshop',.503,.367],['crossing',.519,.459],
+ ['canal',.704,.509],['yards',.712,.305],['harbor',.902,.484],['station',.797,.426],['boardwalk',.806,.561],
+ ['foundry',.259,.689],['quarry',.420,.823],['stonefield',.429,.643],['marigold',.319,.570],['basalt',.308,.791],['ridgegate',.188,.750],['signalpoint',.164,.647],['canyon',.388,.730],
+ ['basin',.625,.725],['solar',.833,.658],['oasis',.557,.841],['dunes',.740,.731],['embercamp',.695,.619],['saltflats',.501,.731]
 ];
 const palettes={harbor:['#568c93','#9bbfc2'],research:['#7389a2','#bdced8'],lodge:['#748b77','#a6b995'],farm:['#9b9e61','#c4cb8b'],industry:['#927b6d','#c3a58d'],ruins:['#a38a76','#c4ad8e']};
-const regions=['Frostlands','Pine Country','Greenheart','River Country','Copper Highlands','Sunbelt'];
 const byId=new Map([...original,...additions.map(([id,name,theme,chests,desc])=>({id,name,short:name.split(' ')[0],theme,chests,desc,radius:710,color:palettes[theme][0],ground:palettes[theme][1]}))].map(d=>[d.id,d]));
-export const DISTRICTS=Object.freeze(grid.map((id,i)=>({...byId.get(id),region:regions[Math.floor(i/MAP_GRID)],...islandPosition(.085+(i%MAP_GRID)*.166+Math.sin(i*2.14)*.006,.085+Math.floor(i/MAP_GRID)*.166+Math.cos(i*1.83)*.006)})));
+export const DISTRICTS=Object.freeze(positions.map(([id,x,y])=>Object.freeze({...byId.get(id),x,y,region:regionAt(x,y).name})));
 export function districtAt(x,y,size,margin=0){
   return DISTRICTS.find(d=>Math.hypot(x-d.x*size,y-d.y*size)<=d.radius+margin)||null;
 }
 export function buildPOILayout({W,addWall,buildings,bushes}){
   const roads=[],roadRoutes=[],sites=[],props=[],lootAnchors=[],spawnAnchors=[],natural=[];
-  // Each connector has straight entrances and two tangent cubic corner pieces.
-  // Short segment bounds drive scenery placement; a continuous centerline drives
-  // both the world and minimap, so road edges never form overlapping rectangles.
-  function connector(a,b,horizontal,index){
-    const start={x:a.x*W,y:a.y*W},end={x:b.x*W,y:b.y*W};
-    const along=horizontal?'x':'y',across=horizontal?'y':'x';
-    const span=end[along]-start[along],lead=Math.min(610,span*.35);
-    const entry={...start,[along]:start[along]+lead},exit={...end,[along]:end[along]-lead};
-    const mid={[along]:(entry[along]+exit[along])/2,[across]:(entry[across]+exit[across])/2+(index%2?1:-1)*(95+index%3*18)};
-    const points=[start,entry],corners=[];
-    function bend(from,to){
-      const d=(to[along]-from[along])*.45;
-      const c1={...from,[along]:from[along]+d},c2={...to,[along]:to[along]-d};
-      const first=points.length-1;
-      for(let i=1;i<=12;i++){
-        const t=i/12,u=1-t;
-        points.push({x:u*u*u*from.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*to.x,y:u*u*u*from.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*to.y});
+  // Build a short, irregular mesh: a connected spanning backbone plus local
+  // loops. Roads follow cardinal entrances at the settlements and curve between them.
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const worldPoints=DISTRICTS.map(d=>({...d,x:d.x*W,y:d.y*W}));
+  const candidates=[];
+  function makeRoute(a,b,index){
+    const span=distance(a,b),dx=b.x-a.x,dy=b.y-a.y;
+    const horizontal=Math.abs(dx)>Math.abs(dy),lead=Math.min(590,span*.32),ux=horizontal?Math.sign(dx):0,uy=horizontal?0:Math.sign(dy);
+    const entry={x:a.x+ux*lead,y:a.y+uy*lead},exit={x:b.x-ux*lead,y:b.y-uy*lead};
+    for(const bend of [1,-1,.48,-.48,0]){
+      const deviation=bend*(130+(index*73%235));
+      const mid={x:(entry.x+exit.x)/2-dy/span*deviation,y:(entry.y+exit.y)/2+dx/span*deviation};
+      const points=[{x:a.x,y:a.y},entry],corners=[];
+      const tangent={x:(exit.x-entry.x)*.19,y:(exit.y-entry.y)*.19};
+      function cubic(from,c1,c2,to){
+        const first=points.length-1;
+        for(let i=1;i<=12;i++){const t=i/12,u=1-t;points.push({x:u*u*u*from.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*to.x,y:u*u*u*from.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*to.y});}
+        corners.push({from:first,to:points.length-1});
       }
-      corners.push({from:first,to:points.length-1});
+      cubic(entry,{x:entry.x+ux*span*.12,y:entry.y+uy*span*.12},{x:mid.x-tangent.x,y:mid.y-tangent.y},mid);
+      cubic(mid,{x:mid.x+tangent.x,y:mid.y+tangent.y},{x:exit.x-ux*span*.12,y:exit.y-uy*span*.12},exit);
+      points.push({x:b.x,y:b.y});
+      if(!points.every((p,i)=>islandContains(p.x,p.y,W,70)&&(!i||islandSegmentClear(points[i-1],p,W,70))))continue;
+      if(worldPoints.some(d=>d.id!==a.id&&d.id!==b.id&&points.some(p=>distance(p,d)<840)))continue;
+      return {points,corners};
     }
-    bend(entry,mid);bend(mid,exit);points.push(end);
-    const width=104,half=58; // include shoulder in the placement exclusion
-    for(let i=1;i<points.length;i++){
-      const p=points[i-1],q=points[i];
-      roads.push({x:Math.min(p.x,q.x)-half,y:Math.min(p.y,q.y)-half,w:Math.abs(p.x-q.x)+half*2,h:Math.abs(p.y-q.y)+half*2,route:index,kind:i===1||i===points.length-1?'straight':'corner'});
-    }
+    return null;
+  }
+  for(let i=0;i<worldPoints.length;i++)for(let j=i+1;j<worldPoints.length;j++){
+    const a=worldPoints[i],b=worldPoints[j],length=distance(a,b);
+    if(length>W*.24)continue;
+    const route=makeRoute(a,b,i*37+j);
+    if(route)candidates.push({i,j,a,b,length,...route});
+  }
+  candidates.sort((a,b)=>a.length-b.length);
+  const parent=worldPoints.map((_,i)=>i),root=i=>parent[i]===i?i:(parent[i]=root(parent[i]));
+  const selected=[],degree=worldPoints.map(()=>0);
+  function choose(r,major){selected.push({...r,major});degree[r.i]++;degree[r.j]++;}
+  for(const r of candidates){const a=root(r.i),b=root(r.j);if(a!==b){parent[a]=b;choose(r,true);}}
+  if(selected.length!==worldPoints.length-1)throw Error('Island road network disconnected');
+  const cross=(a,b,c,d)=>{
+    const det=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    return det(a,b,c)*det(a,b,d)<0&&det(c,d,a)*det(c,d,b)<0;
+  };
+  for(const r of candidates){
+    if(selected.length>=48)break;
+    if(degree[r.i]>=4||degree[r.j]>=4||selected.some(s=>s.i===r.i&&s.j===r.j||cross(s.a,s.b,r.a,r.b)))continue;
+    choose(r,false);
+  }
+  for(const r of selected){
+    const index=roadRoutes.length,{points,corners}=r,width=r.major?104:70,half=width/2+8;
+    for(let i=1;i<points.length;i++){const p=points[i-1],q=points[i];roads.push({x:Math.min(p.x,q.x)-half,y:Math.min(p.y,q.y)-half,w:Math.abs(p.x-q.x)+half*2,h:Math.abs(p.y-q.y)+half*2,route:index,kind:i===1||i===points.length-1?'straight':'corner'});}
     const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-    roadRoutes.push({id:index,from:a.id,to:b.id,points,corners,width,x:Math.min(...xs)-half,y:Math.min(...ys)-half,w:Math.max(...xs)-Math.min(...xs)+half*2,h:Math.max(...ys)-Math.min(...ys)+half*2});
+    roadRoutes.push({id:index,from:r.a.id,to:r.b.id,points,corners,width,major:r.major,x:Math.min(...xs)-half,y:Math.min(...ys)-half,w:Math.max(...xs)-Math.min(...xs)+half*2,h:Math.max(...ys)-Math.min(...ys)+half*2});
   }
-  for(let row=0;row<MAP_GRID;row++)for(let col=0;col<MAP_GRID;col++){
-    const a=DISTRICTS[row*MAP_GRID+col];
-    if(col<MAP_GRID-1)connector(a,DISTRICTS[row*MAP_GRID+col+1],true,roadRoutes.length);
-    if(row<MAP_GRID-1)connector(a,DISTRICTS[(row+1)*MAP_GRID+col],false,roadRoutes.length);
-  }
-  const biomes=[
-    {x:.21*W,y:.075*W,rx:.39*W,ry:.16*W,col:'#b4d0cb'},
-    {x:.82*W,y:.085*W,rx:.37*W,ry:.15*W,col:'#d1ded9'},
-    {x:.13*W,y:.34*W,rx:.29*W,ry:.24*W,col:'#639959'},
-    {x:.78*W,y:.48*W,rx:.32*W,ry:.23*W,col:'#75a698'},
-    {x:.34*W,y:.81*W,rx:.45*W,ry:.23*W,col:'#c5b385'},
-    {x:.9*W,y:.87*W,rx:.28*W,ry:.22*W,col:'#d8bd8e'}
-  ];
-  const patches=[];
-  for(let row=0;row<MAP_GRID-1;row++)for(let col=0;col<MAP_GRID-1;col++){
-    const a=DISTRICTS[row*MAP_GRID+col],b=DISTRICTS[(row+1)*MAP_GRID+col+1];
-    patches.push([(a.x+b.x)/2,(a.y+b.y)/2,430+((row+col)%4)*55,350+((row*2+col)%4)*45,['woodland','grassbank','ridge'][(row+col*2)%3]]);
-  }
-  for(const [fx,fy,rx,ry,kind] of patches){
-    const x=fx*W,y=fy*W;natural.push({x,y,rx,ry,kind});
-    for(let i=0;i<14;i++){
-      const a=i*2.39996,r=.19+.72*Math.sqrt((i+1)/14),px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
-      if(!islandContains(px,py,W,55)||roads.some(r=>px+42>r.x&&px-42<r.x+r.w&&py+42>r.y&&py-42<r.y+r.h))continue;
+  // Wilderness is distributed in irregular gaps, with different cover densities
+  // and sizes per biome; no decoration or solid cover on roads or inside POIs.
+  let seed=43197;const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  const offRoad=(x,y,r)=>!roads.some(b=>x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h);
+  for(let attempt=0;attempt<4200&&natural.length<48;attempt++){
+    const x=(.08+rand()*.84)*W,y=(.08+rand()*.84)*W,rx=230+rand()*520,ry=rx*(.5+rand()*.48);
+    if(!islandContains(x,y,W,Math.max(rx,ry)+45)||worldPoints.some(d=>distance(d,{x,y})<Math.max(rx,ry)+800)||natural.some(n=>distance(n,{x,y})<(n.rx+rx)*.87)||!offRoad(x,y,Math.min(rx,ry)*.44)||nearStream(x,y,W,Math.min(rx,ry)*.45))continue;
+    const region=regionAt(x/W,y/W).name;
+    const kinds=region==='Frostlands'?['ridge','snowfield','ridge']:region==='Sunbelt'?['dunes','ridge','grassbank']:region==='Copper Highlands'?['ridge','woodland','dunes']:region==='River Country'?['grassbank','woodland','grassbank']:['woodland','woodland','grassbank','ridge'];
+    const kind=kinds[Math.floor(rand()*kinds.length)],angle=rand()*Math.PI;
+    natural.push({x,y,rx,ry,kind,angle});
+    const count=kind==='woodland'?23:kind==='grassbank'?10:kind==='ridge'?12:6;
+    for(let i=0;i<count;i++){
+      const a=i*2.39996,r=.21+.75*Math.sqrt((i+1)/count),px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
+      if(!islandContains(px,py,W,60)||!offRoad(px,py,58)||nearStream(px,py,W,65)||worldPoints.some(d=>distance(d,{x:px,y:py})<780))continue;
       if(kind==='ridge'&&i%3===0)addWall({x:px-35,y:py-27,w:70,h:54,kind:'stone',col:'#978e7d'});
-      else bushes.push({x:px,y:py,r:28+i%4*4});
+      else if(kind!=='snowfield')bushes.push({x:px,y:py,r:28+i%4*4});
     }
   }
+  const biomes=REGIONS;
   for(const d of DISTRICTS){
     const cx=d.x*W,cy=d.y*W,site={...d,cx,cy,x0:cx-640,y0:cy-610,w:1280,h:1220};
     sites.push(site);

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {COAST,islandContains,islandPosition,projectToIsland,islandSegmentClear} from '../js/systems/island.js';
-import {DISTRICTS,MAP_GRID,buildPOILayout,districtAt} from '../js/systems/pois.js';
+import {DISTRICTS,buildPOILayout,districtAt} from '../js/systems/pois.js';
 import {createMatchSystem,MAP_BUDGET} from '../js/systems/match.js';
 import {createWorld} from '../js/systems/world.js';
 import {W,N,AMMO_IDS,ammoTypeOf} from '../js/config.js';
 import {buildGroundDecor} from '../js/systems/render.js';
+import {REGIONS,STREAMS,regionAt,terrainColor,nearStream} from '../js/systems/terrain.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const raw=createWorld(W,{island:true}), buildings=[], bushes=[];
 const layout=buildPOILayout({W,addWall:raw.addWall,buildings,bushes});
@@ -23,8 +24,26 @@ for(const c of COAST.filter((_,i)=>i%15===0)){
  assert.ok(islandSegmentClear(land,{x:W/2,y:W/2},W,16));
 }
 console.log('Island coastline, water collision and preserved land area passed.');
-assert.ok(layout.roads.length>=24);assert.equal(layout.natural.length,25);
-assert.equal(layout.roadRoutes.length,60,'36 locations have 60 direct connectors');
+assert.ok(layout.roads.length>=24);assert.equal(layout.natural.length,48);
+assert.equal(layout.roadRoutes.length,48,'connected backbone plus 13 local road loops');
+assert.equal(new Set(DISTRICTS.map(d=>d.region)).size,6);
+for(const d of DISTRICTS){
+ assert.equal(d.region,regionAt(d.x,d.y).name);
+ assert.ok(islandContains(d.x*W,d.y*W,W,800),'district too close to shore');
+ assert.ok(!nearStream(d.x*W,d.y*W,W,d.radius),'stream crosses district center');
+ for(const e of DISTRICTS)if(d!==e)assert.ok(dist(d,e)*W>1500,'district overlap');
+}
+for(const r of REGIONS)assert.ok(terrainColor(r.x,r.y).every(x=>Number.isInteger(x)&&x>=0&&x<=255));
+assert.ok(new Set(REGIONS.map(r=>terrainColor(r.x,r.y).join(','))).size===6);
+assert.ok(STREAMS.every(s=>s.points.length>30&&s.width>0));
+assert.equal(new Set(layout.natural.map(n=>n.kind)).size,5,'all five landscape features');
+assert.ok(layout.roadRoutes.some(r=>r.major)&&layout.roadRoutes.some(r=>!r.major));
+const reachable=new Set([DISTRICTS[0].id]);
+for(let i=0;i<DISTRICTS.length;i++)for(const r of layout.roadRoutes){
+ if(reachable.has(r.from))reachable.add(r.to);
+ if(reachable.has(r.to))reachable.add(r.from);
+}
+assert.equal(reachable.size,36,'road graph is connected');
 const connections=new Set();
 for(const route of layout.roadRoutes){
   connections.add(route.from+'-'+route.to);
@@ -35,9 +54,9 @@ for(const route of layout.roadRoutes){
   assert.ok(route.points.every(p=>islandContains(p.x,p.y,W,65)),'road must stay on land');
   for(const p of route.points)assert.ok(layout.roads.some(r=>r.route===route.id&&p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h),'road exclusion covers actual centerline');
 }
-assert.equal(connections.size,60);
-assert.equal(layout.roads.filter(r=>r.kind==='corner').length,60*24);
-console.log('Road network passed: 60 continuous connectors and 120 curved corner pieces.');
+assert.equal(connections.size,48);
+assert.equal(layout.roads.filter(r=>r.kind==='corner').length,48*24);
+console.log('Road network passed: 48 connected roads, including 13 local loops, and 96 curved corner pieces.');
 assert.ok(layout.props.length>=15);
 assert.ok(buildings.length>=35);
 for(const d of DISTRICTS){
@@ -69,6 +88,7 @@ for(const d of DISTRICTS)assert.ok(decoration.filter(p=>p.region===d.id).length>
 assert.ok(new Set(decoration.map(p=>p.kind)).size>=6,'distinct terrain decoration');
 for(const p of decoration){
  assert.ok(islandContains(p.x,p.y,W,p.r),'decoration offshore');
+ assert.ok(!nearStream(p.x,p.y,W,p.r),'ground decoration in stream');
  assert.ok(![...layout.roads,...layout.props,...buildings,...raw.walls].some(b=>p.x+p.r+7>b.x&&p.x-p.r-7<b.x+b.w&&p.y+p.r+7>b.y&&p.y-p.r-7<b.y+b.h),'decoration overlaps a road, room or solid prop');
  assert.ok(layout.lootAnchors.every(a=>dist(a,p)>=p.r+40),'decoration overlaps a loot anchor');
  assert.ok(bushes.every(b=>dist(b,p)>=p.r+b.r),'decoration overlaps existing concealment');

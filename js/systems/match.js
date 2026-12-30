@@ -5,6 +5,7 @@ import { makeLoadout } from "./inventory.js";
 import { rollSupply } from "./loot.js";
 
 import {DISTRICTS,buildPOILayout,districtAt} from './pois.js';
+import {nearStream,vegetationDensity} from './terrain.js';
 export {DISTRICTS} from './pois.js';
 
 export const MAP_BUDGET=Object.freeze({crates:600,bushes:1000,wildernessChests:90,floorGuns:300,supplies:64,ammoPerFamily:35});
@@ -15,7 +16,7 @@ export function createMatchSystem(ctx) {
     const layout=buildPOILayout({W:ctx.W,addWall:ctx.addWall,buildings:ctx.buildings,bushes:ctx.bushes});
     ctx.mapLayout=layout;
     const outside=p=>!layout.sites.some(d=>p.x>d.x0-85&&p.x<d.x0+d.w+85&&p.y>d.y0-85&&p.y<d.y0+d.h+85);
-    const offRoad=p=>!layout.roads.some(r=>p.x>r.x-35&&p.x<r.x+r.w+35&&p.y>r.y-35&&p.y<r.y+r.h+35);
+    const offRoad=p=>!nearStream(p.x,p.y,ctx.W,65)&&!layout.roads.some(r=>p.x>r.x-35&&p.x<r.x+r.w+35&&p.y>r.y-35&&p.y<r.y+r.h+35);
     const clear=(p,r=30)=>!ctx.world.hitsWall(p.x,p.y,r);
     function spot(predicate=()=>true,spacing=32){
       for(let n=0;n<350;n++){const p=ctx.world.freeSpot();if(clear(p,spacing)&&predicate(p))return p;}
@@ -28,7 +29,7 @@ export function createMatchSystem(ctx) {
       ctx.addWall({x:p.x-s/2,y:p.y-s/2,w:s,h:s,crate:1});
     }
     for(let i=0;i<MAP_BUDGET.bushes;i++){
-      const p=spot(p=>outside(p)&&offRoad(p),50);
+      const p=spot(p=>outside(p)&&offRoad(p)&&ctx.rnd(0,1)<vegetationDensity(p.x/ctx.W,p.y/ctx.W),50);
       ctx.bushes.push({...p,r:ctx.rnd(30,48)});
     }
     const used=[],far=(p,d=78)=>used.every(q=>ctx.dist(p,q)>=d);
