@@ -38,7 +38,7 @@ for(let i=1;i<=matchCount;i++){
  seed=i; window.__lc.startEvaluation(mode);
  const checkpoints=[];
  const sample=()=>{const alive=game.ents.filter(e=>e.hp>0);return {seconds:Math.round(game.time),alive:alive.length,upgraded:alive.filter(e=>e.slots.some(s=>s?.k&&s.k!=='pistol')).length,exoticHolders:alive.filter(e=>e.slots.some(s=>s?.k&&GUNS[s.k].exotic)).length,emptyAmmo:alive.filter(e=>e.slots.some(s=>s?.k)&&!e.slots.some(s=>s?.k&&(s.ammo>0||e.ammoReserve[GUNS[s.k].ammoType]>0))).length,averageArmor:alive.reduce((n,e)=>n+e.armor,0)/Math.max(1,alive.length)};};
- for(let t=0;t<21000&&remainingTeams(game.ents).size>1;t++){
+ for(let t=0;t<30000&&remainingTeams(game.ents).size>1;t++){
   window.__lc.step(1/30);
   if(checkpoints.length<3&&game.time>=(checkpoints.length+1)*30)checkpoints.push(sample());
   assert.ok(game.ents.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)), 'invalid position');

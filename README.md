@@ -4,8 +4,9 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 ## Island and match flow
 
-- Nine handcrafted POIs: Copper Grove, Rainwater Works, Slate Yards, Glasshouse Gardens, Willow Crossing, Sunspill Station, Sunset Basin, Driftstone Quarry, and Northstar Relay. Each has distinct floor styles, landmarks, layouts, and chest budgets. Twelve continuous road connectors with 24 curved corner pieces, 41 accessible rooms and open countryside link the locations.
-- Choose any of the nine landing locations or random deployment. Tap the minimap or press M for a full, labeled island map with storm circles; Escape closes it. Loot locations vary each round, with 78 standard chests (62 at POIs, 16 elsewhere), one rotating rare chest, 80 floor weapons, 49 typed ammo packs, and nine one-time exotic vaults.
+- The expanded 14,000 × 14,000 island has 36 named POIs across six regions, 60 continuous road connections, 25 wilderness landmarks, and distinct terrain palettes. The original nine landmarks and exotic vaults remain, joined by harbors, camps, farms, research stations, industrial sites and ruins.
+- Choose any of the 36 landing locations or random deployment. Tap the minimap or press M for a labeled island overview with storm circles; Escape closes it. Each match includes region-specific and wilderness chests, one rotating rare chest, 300 floor weapons, 245 typed ammo packs, 64 floor consumables, and nine one-time exotic vaults.
+- The main modes feature 60 contestants and longer early storm phases, while Juggernaut uses a smaller local starting circle.
 - Bots can open nearby unopened chests using a timed interaction. Large rooms now contain solid themed furniture, with the central paths and all four entrances preserved.
 - Shared resupply caches arrive at 35 and 105 seconds if the match is still active and a valid safe spot is available. Their cyan map markers disappear after opening. Both players and bots can open them to collect medical, shield and reserve ammo supplies.
 - Tap anywhere inside the full map to place a waypoint; tap it again to clear it. The HUD points toward the waypoint and displays its distance. It clears on arrival or on starting a new match.
@@ -42,8 +43,8 @@ Progress is personal. Only standard chests count; local combat requires both opp
 
 ## Modes
 
-- Solo: 30 contestants.
-- Duo: 15 two-member teams. Trio: 10 three-member teams. Squads: seven four-member teams. Teammates are AI, with shared victory, allied markers, no friendly fire and automatic teammate spectating after elimination.
+- Solo: 60 contestants.
+- Duo: 30 two-member teams. Trio: 20 three-member teams. Squads: 15 four-member teams. Teammates are AI, with shared victory, allied markers, no friendly fire and automatic teammate spectating after elimination.
 - Steady Storm: continuous shrinking after a 10-second grace period. Blitz: faster initial and subsequent circles.
 - Juggernaut: the player starts with 600 health, 100 shield, two standard upgraded weapons and elimination recovery (+60 health, +25 shield), versus eight allied AI challengers.
 - All modes are local; no online matchmaking or revive system. Progression uses the top third of each mode's field rather than rewarding every team placement.

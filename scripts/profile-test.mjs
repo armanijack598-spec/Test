@@ -53,3 +53,9 @@ assert.ok(full.redeem(shopExtra.id));assert.ok(full.equip(shopExtra.id));assert.
 assert.ok(full.unequip(shopExtra.id));assert.equal(full.loadout.trail,undefined);
 assert.equal(full.award({place:7,win:false,fieldSize:7}).xp,100,'squad placement rewards must not all receive top bonus');
 console.log('100 tiers, 100 shop items, six cosmetic categories, persisted loadouts and mode rewards passed.');
+
+const expandedProfile=createProfile();
+assert.ok(expandedProfile.award({place:60,win:false,fieldSize:60,kills:0,matchId:'expanded-last'}).xp>0);
+assert.ok(expandedProfile.award({place:1,win:true,fieldSize:60,kills:59,matchId:'expanded-first'}).xp>0);
+assert.equal(expandedProfile.award({place:61,win:false,fieldSize:61,kills:0,matchId:'invalid-expanded'}).xp,0);
+console.log('Expanded field placement and reward validation passed.');

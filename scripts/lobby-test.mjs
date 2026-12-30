@@ -18,6 +18,8 @@ const profile=createProfile();
 const lobby=createLobbyUI({profile});
 lobby.show();
 assert.equal($('lobby-play').hidden,false);
+assert.equal($('deployment').children.slice(1).flatMap(g=>g.children).length,36,'all 36 landmarks selectable');
+assert.equal($('deployment').children.length,7,'six region groups and random deployment');
 assert.equal($('lobby-locker').hidden,true);
 $('lobby-tab-locker').click();
 assert.equal($('lobby-locker').hidden,false);

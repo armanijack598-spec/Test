@@ -124,7 +124,7 @@ export function createInventorySystem(ctx){
   function nearItem(e){
     let best=null,bd=64;
     // Manual weapons should remain selectable even when another pickup is closer.
-    for(const l of ctx.loot){if(!collectible(l)||(ammoTypeOf(l)&&!canStore(e,l)))continue;const d=ctx.dist(e,l);
+    for(const l of ctx.loot){const dx=e.x-l.x,dy=e.y-l.y;if(dx*dx+dy*dy>=64*64||!collectible(l)||(ammoTypeOf(l)&&!canStore(e,l)))continue;const d=ctx.dist(e,l);
       if(d>=64||!reachable(e,l))continue;
       if(l.type==='gun'&&best?.type!=='gun'){best=l;bd=d;continue;}
       if(best?.type==='gun'&&l.type!=='gun')continue;
@@ -166,7 +166,7 @@ export function createInventorySystem(ctx){
     if(left)l.count=left;else remove();return true;
   }
   function autoTake(e){
-    for(const l of ctx.loot){if(!collectible(l)||!eligible(e,l)||ctx.dist(e,l)>40||(l.type==='gun'&&!e.bot&&!ctx.autoPickupWeapons?.()))continue;if(takeItem(e,l))return true;}
+    for(const l of ctx.loot){if(l.ignore===e&&!eligible(e,l))continue;const dx=e.x-l.x,dy=e.y-l.y;if(dx*dx+dy*dy>1600||!collectible(l)||(l.type==='gun'&&!e.bot&&!ctx.autoPickupWeapons?.()))continue;if(takeItem(e,l))return true;}
     return false;
   }
   return {nearItem,takeItem,autoTake};

@@ -1,6 +1,6 @@
 // Original fixed landmark plans; only loot and outlying scenery vary each match.
 // Coordinates are relative to each POI center in world-space units.
-export const DISTRICTS=Object.freeze([
+const original=[
   {id:'grove',name:'Copper Grove',short:'Grove',x:.17,y:.19,color:'#587c4d',ground:'#72925d',radius:710,theme:'grove',chests:7,desc:'Orchard trails and timber cabins'},
   {id:'works',name:'Rainwater Works',short:'Works',x:.49,y:.16,color:'#739a99',ground:'#9ba9a0',radius:710,theme:'works',chests:6,desc:'Waterworks, pump rooms and tanks'},
   {id:'yards',name:'Slate Yards',short:'Yards',x:.82,y:.20,color:'#79878d',ground:'#9ba39e',radius:710,theme:'yards',chests:8,desc:'Freight sheds and container rows'},
@@ -10,7 +10,49 @@ export const DISTRICTS=Object.freeze([
   {id:'basin',name:'Sunset Basin',short:'Basin',x:.16,y:.82,color:'#ce9c65',ground:'#c7b07c',radius:710,theme:'basin',chests:6,desc:'Desert lodges and resort courtyard'},
   {id:'quarry',name:'Driftstone Quarry',short:'Quarry',x:.49,y:.81,color:'#aaa28d',ground:'#b3a68b',radius:710,theme:'quarry',chests:6,desc:'Stone terraces and processing sheds'},
   {id:'relay',name:'Northstar Relay',short:'Relay',x:.83,y:.81,color:'#688390',ground:'#9daeb0',radius:710,theme:'relay',chests:7,desc:'Communications compound and solar arrays'}
-]);
+];
+const additions=[
+ ['frostport','Frostport','harbor',6,'Frozen wharf and warehouses'],
+ ['observatory','Starfall Observatory','research',6,'Telescopes and research labs'],
+ ['icebreak','Icebreak Camp','lodge',5,'Polar outpost and supply shelters'],
+ ['pinewatch','Pinewatch','lodge',5,'Forest ranger cabins'],
+ ['windmill','Windmill Fields','farm',6,'Granaries and windmill paddocks'],
+ ['mistlake','Mistlake Lodge','harbor',6,'Lakeside boathouses'],
+ ['foundry','Ironveil Foundry','industry',7,'Smelting sheds and machinery'],
+ ['snowline','Snowline Depot','industry',6,'Winter cargo depot'],
+ ['basalt','Basalt Bluff','ruins',5,'Dark stone ruins'],
+ ['orchard','Amber Orchard','farm',6,'Fruit storage and orchard rows'],
+ ['archive','Hollow Archive','research',6,'Archive wings and reading courtyards'],
+ ['harbor','Tideglass Harbor','harbor',7,'Coastal cargo and dock buildings'],
+ ['lantern','Lantern Village','lodge',6,'Village lanes and gathering hall'],
+ ['canal','Reedwater Canal','harbor',6,'Canal-side storehouses'],
+ ['commons','Clover Commons','farm',6,'Farmland and communal barns'],
+ ['workshop','Brass Workshop','industry',6,'Mechanical workshops'],
+ ['boardwalk','Driftwood Boardwalk','harbor',6,'Boardwalk shops and kiosks'],
+ ['ridgegate','Ridgegate Ruins','ruins',5,'Stone towers and courtyards'],
+ ['canyon','Redrock Canyon','ruins',6,'Canyon shelters and boulders'],
+ ['marigold','Marigold Ranch','farm',6,'Ranch houses and paddocks'],
+ ['solar','Helio Array','research',6,'Solar labs and energy storage'],
+ ['saltflats','Saltflat Outpost','ruins',5,'Salt-worn shelters'],
+ ['embercamp','Ember Camp','lodge',5,'Desert expedition camp'],
+ ['oasis','Mirage Oasis','harbor',6,'Oasis market and pools'],
+ ['stonefield','Stonefield','ruins',6,'Ancient rock structures'],
+ ['dunes','Saffron Dunes','lodge',5,'Sandstone shelters'],
+ ['signalpoint','Signalpoint','research',6,'Remote antenna station']
+];
+export const MAP_GRID=6;
+const grid=[
+ 'frostport','grove','observatory','works','icebreak','yards',
+ 'pinewatch','windmill','mistlake','foundry','snowline','basalt',
+ 'gardens','orchard','crossing','archive','harbor','station',
+ 'lantern','canal','commons','workshop','boardwalk','ridgegate',
+ 'basin','canyon','quarry','marigold','solar','relay',
+ 'saltflats','embercamp','oasis','stonefield','dunes','signalpoint'
+];
+const palettes={harbor:['#568c93','#9bbfc2'],research:['#7389a2','#bdced8'],lodge:['#748b77','#a6b995'],farm:['#9b9e61','#c4cb8b'],industry:['#927b6d','#c3a58d'],ruins:['#a38a76','#c4ad8e']};
+const regions=['Frostlands','Pine Country','Greenheart','River Country','Copper Highlands','Sunbelt'];
+const byId=new Map([...original,...additions.map(([id,name,theme,chests,desc])=>({id,name,short:name.split(' ')[0],theme,chests,desc,radius:710,color:palettes[theme][0],ground:palettes[theme][1]}))].map(d=>[d.id,d]));
+export const DISTRICTS=Object.freeze(grid.map((id,i)=>({...byId.get(id),region:regions[Math.floor(i/MAP_GRID)],x:.085+(i%MAP_GRID)*.166+Math.sin(i*2.14)*.006,y:.085+Math.floor(i/MAP_GRID)*.166+Math.cos(i*1.83)*.006})));
 export function districtAt(x,y,size,margin=0){
   return DISTRICTS.find(d=>Math.hypot(x-d.x*size,y-d.y*size)<=d.radius+margin)||null;
 }
@@ -45,12 +87,25 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
     const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
     roadRoutes.push({id:index,from:a.id,to:b.id,points,corners,width,x:Math.min(...xs)-half,y:Math.min(...ys)-half,w:Math.max(...xs)-Math.min(...xs)+half*2,h:Math.max(...ys)-Math.min(...ys)+half*2});
   }
-  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
-    const a=DISTRICTS[row*3+col];
-    if(col<2)connector(a,DISTRICTS[row*3+col+1],true,roadRoutes.length);
-    if(row<2)connector(a,DISTRICTS[(row+1)*3+col],false,roadRoutes.length);
+  for(let row=0;row<MAP_GRID;row++)for(let col=0;col<MAP_GRID;col++){
+    const a=DISTRICTS[row*MAP_GRID+col];
+    if(col<MAP_GRID-1)connector(a,DISTRICTS[row*MAP_GRID+col+1],true,roadRoutes.length);
+    if(row<MAP_GRID-1)connector(a,DISTRICTS[(row+1)*MAP_GRID+col],false,roadRoutes.length);
   }
-  for(const [fx,fy,rx,ry,kind] of [[.34,.33,260,205,'woodland'],[.67,.34,250,210,'grassbank'],[.33,.66,280,205,'woodland'],[.67,.67,260,225,'ridge']]){
+  const biomes=[
+    {x:.21*W,y:.075*W,rx:.39*W,ry:.16*W,col:'#b4d0cb'},
+    {x:.82*W,y:.085*W,rx:.37*W,ry:.15*W,col:'#d1ded9'},
+    {x:.13*W,y:.34*W,rx:.29*W,ry:.24*W,col:'#639959'},
+    {x:.78*W,y:.48*W,rx:.32*W,ry:.23*W,col:'#75a698'},
+    {x:.34*W,y:.81*W,rx:.45*W,ry:.23*W,col:'#c5b385'},
+    {x:.9*W,y:.87*W,rx:.28*W,ry:.22*W,col:'#d8bd8e'}
+  ];
+  const patches=[];
+  for(let row=0;row<MAP_GRID-1;row++)for(let col=0;col<MAP_GRID-1;col++){
+    const a=DISTRICTS[row*MAP_GRID+col],b=DISTRICTS[(row+1)*MAP_GRID+col+1];
+    patches.push([(a.x+b.x)/2,(a.y+b.y)/2,430+((row+col)%4)*55,350+((row*2+col)%4)*45,['woodland','grassbank','ridge'][(row+col*2)%3]]);
+  }
+  for(const [fx,fy,rx,ry,kind] of patches){
     const x=fx*W,y=fy*W;natural.push({x,y,rx,ry,kind});
     for(let i=0;i<14;i++){
       const a=i*2.39996,r=.19+.72*Math.sqrt((i+1)/14),px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
@@ -148,7 +203,37 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
         for(const x of [-470,-290,290,470])for(const y of [-120,120])solid(x,y,130,60,'solar','#395c77');
         deco(0,0,250,250,'relay','#768e92');solid(-175,175,86,86,'antenna','#738890');solid(175,-175,86,86,'antenna','#738890');
         loot(-550,0);loot(550,0);break;
+      case 'harbor':
+        room(-360,-365,350,210,'warehouse');room(350,-365,280,205,'utility');
+        room(-370,350,300,190,'station');room(350,355,320,220,'warehouse');
+        deco(-390,-135,250,76,'pipe','#65949e');deco(390,135,250,76,'platform','#a0b2a7');
+        for(const x of [-480,-305,305,480])solid(x, x<0?145:-145,110,66,'container','#739596');
+        deco(0,0,200,180,'ring','#79b1ba');loot(-550,0);loot(550,0);break;
+      case 'research':
+        room(-350,-340,320,260,'lab');room(350,-340,270,230,'lab');room(0,390,320,190,'utility');
+        room(-410,370,200,170,'lab');room(410,370,200,170,'lab');
+        for(const x of [-350,350])solid(x,100,95,100,'antenna','#778eaa');
+        deco(0,0,240,240,'relay','#8c9fb0');loot(-520,0);loot(520,0);break;
+      case 'lodge':
+        for(const x of [-365,365])for(const y of [-345,345])room(x,y,235,180,'cabin');
+        room(0,-460,275,160,'cabin');room(0,460,275,160,'cabin');
+        for(const x of [-520,-340,340,520])bush(x, x<0?130:-130,40);
+        deco(0,0,230,190,'ring','#b2a282');loot(-540,0);loot(540,0);break;
+      case 'farm':
+        room(-345,-360,330,200,'cabin');room(345,-360,280,180,'warehouse');
+        room(-345,360,300,180,'warehouse');room(345,360,260,200,'cabin');
+        for(const x of [-440,-270,270,440]){solid(x,130,105,54,'planter','#859357');solid(x,-130,105,54,'planter','#b8b578');}
+        deco(0,0,180,180,'garden','#b0bd79');loot(-560,0);loot(560,0);break;
+      case 'industry':
+        room(-350,-355,360,235,'warehouse',110);room(350,-355,330,235,'utility',110);
+        room(-350,355,350,235,'utility',110);room(350,355,360,235,'warehouse',110);
+        for(const x of [-465,-285,285,465])solid(x,x<0?-125:125,110,76,'tank','#a48c72');
+        deco(0,0,220,200,'cargo','#bba58d');loot(-550,0);loot(550,0);break;
+      case 'ruins':
+        room(-370,-350,245,220,'adobe');room(365,-350,270,180,'adobe');room(-345,365,285,180,'adobe');room(355,365,245,200,'adobe');
+        for(const [x,y,w,h] of [[-475,-135,125,65],[-300,135,80,85],[300,-135,80,85],[475,135,125,65]])solid(x,y,w,h,'stone','#a18a75');
+        deco(0,0,250,210,'quarry','#c3a78b');loot(-550,0);loot(550,0);break;
     }
   }
-  return {sites,roads,roadRoutes,props,lootAnchors,spawnAnchors,natural};
+  return {sites,roads,roadRoutes,props,lootAnchors,spawnAnchors,natural,biomes};
 }

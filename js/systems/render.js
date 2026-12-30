@@ -7,7 +7,7 @@ import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount,reserveFor} f
 // adds cover, or occupies the entrances, roads and loot anchors.
 const siteVegetation={
   grove:'clover',works:'reeds',yards:'tufts',gardens:'flowers',crossing:'flowers',
-  station:'dryGrass',basin:'succulents',quarry:'shale',relay:'tufts'
+  station:'dryGrass',basin:'succulents',quarry:'shale',relay:'tufts',harbor:'reeds',research:'tufts',lodge:'clover',farm:'flowers',industry:'dryGrass',ruins:'shale'
 };
 const pondFor=n=>({x:n.x+n.rx*.08,y:n.y-n.ry*.03,rx:n.rx*.46,ry:n.ry*.31,angle:-.16});
 function overlapsPond(x,y,r,n){
@@ -17,11 +17,14 @@ function overlapsPond(x,y,r,n){
 export function buildGroundDecor(layout,{buildings=[],walls=[],bushes=[]}={}){
   const decor=[],blocks=[...layout.roads,...layout.props,...buildings,...walls];
   const overlaps=(b,x,y,r)=>x+r>b.x&&x-r<b.x+b.w&&y+r>b.y&&y-r<b.y+b.h;
-  const clear=(x,y,r)=>!blocks.some(b=>overlaps(b,x,y,r+7))
-    &&!bushes.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r)
-    &&!layout.lootAnchors.some(b=>Math.hypot(x-b.x,y-b.y)<r+40)
-    &&!decor.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r+12);
   function scatter(cx,cy,rx,ry,count,kind,region,n=null){
+    const localBlocks=blocks.filter(b=>overlaps(b,cx,cy,Math.max(rx,ry)+60));
+    const nearby=b=>Math.abs(b.x-cx)<rx+100&&Math.abs(b.y-cy)<ry+100;
+    const localBushes=bushes.filter(nearby),localAnchors=layout.lootAnchors.filter(nearby);
+    const clear=(x,y,r)=>!localBlocks.some(b=>overlaps(b,x,y,r+7))
+      &&!localBushes.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r)
+      &&!localAnchors.some(b=>Math.hypot(x-b.x,y-b.y)<r+40)
+      &&!decor.some(b=>Math.hypot(x-b.x,y-b.y)<r+b.r+12);
     let seed= Math.floor(cx*13+cy*31)+17;
     const rand=()=> (seed=seed*16807%2147483647)/2147483647;
     let added=0;
@@ -294,6 +297,11 @@ export function createRenderer(ctx) {
     }
     g.restore();
   }
+  function biomeGround(g,layout,ox=0,oy=0,k=1){
+    g.save();g.globalAlpha=.55;
+    for(const b of layout.biomes||[]){g.beginPath();g.ellipse(ox+b.x*k,oy+b.y*k,b.rx*k,b.ry*k,.1,0,Math.PI*2);g.fillStyle=b.col;g.fill();}
+    g.restore();
+  }
   function naturalGround(n){
     const g=ctx.g,{x,y,rx,ry,kind}=n;g.fillStyle=kind==='ridge'?'#a6977a':kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(x,y,rx,ry,.16,0,Math.PI*2);g.fill();
     g.save();g.globalAlpha=.32;for(let i=0;i<18;i++){const a=i*2.4,r=.12+.65*Math.sqrt(i/18);g.fillStyle=kind==='ridge'?'#746f5d':'#afd08a';g.beginPath();g.ellipse(x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,18+(i%4)*10,7+(i%3)*4,a,0,Math.PI*2);g.fill();}g.restore();
@@ -469,6 +477,7 @@ function draw(){
  terrain(g,W);
  const layout=ctx.mapLayout;
  if(layout){
+  biomeGround(g,layout);
   for(const n of layout.natural||[])if(seen(n.x,n.y,Math.max(n.rx,n.ry)))naturalGround(n);
   for(const d of layout.sites)if(seen(d.cx,d.cy,920))siteGround(d);
   streets(layout.roadRoutes,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
@@ -506,27 +515,50 @@ function draw(){
  for(const f of fx){if(f.damageText!==undefined)text(f.damageText,f.x,f.y,16,f.col||'#fff','center');else if(f.shape==='spark'||f.shape==='star'){g.save();g.translate(f.x,f.y);g.rotate(f.t*8);for(let a=0;a<(f.shape==='star'?5:4);a++){g.rotate(TAU/(f.shape==='star'?5:4));rect(0,-1,7,2,f.col,0);}g.restore();}else if(f.shape==='shard'||f.shape==='confetti'){g.save();g.translate(f.x,f.y);g.rotate(f.t*8);rect(-4,-2,8,4,f.col,0);g.restore();}else if(f.shape==='ring'){g.beginPath();g.arc(f.x,f.y,4+12*(1-f.t),0,TAU);g.strokeStyle=f.col;g.lineWidth=2;g.stroke();}else circ(f.x,f.y,4,f.col)}
  for(const b of bushes){if(!seen(b.x,b.y,b.r*1.25))continue;const a=dist(b,viewer)<b.r?.58:1;g.save();g.globalAlpha=a;drawSprite('bush',b.x,b.y,b.r*2.5,b.r*2.1);g.restore()}
  for(const w of walls)if(seen(w.x+w.w/2,w.y+w.h/2,Math.max(w.w,w.h)/2+12))wall(w);
- g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(cam.x-3000,cam.y-3000,6000,6000);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill();
+ g.fillStyle='rgba(123,77,255,.34)';g.beginPath();g.rect(-W,-W,3*W,3*W);g.moveTo(zone.x+zone.r,zone.y);g.arc(zone.x,zone.y,zone.r,0,TAU,true);g.fill("evenodd");
  g.strokeStyle='#c9b3ff';g.lineWidth=5;g.beginPath();g.arc(zone.x,zone.y,zone.r,0,TAU);g.stroke();
  if(zone.to){g.setLineDash([14,12]);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(zone.to.x,zone.to.y,zone.to.r,0,TAU);g.stroke();g.setLineDash([])}
  g.restore();
  if(state==='play'&&P.hp>0)hud();else {buttons=[];if(state==='play')text('Watching teammate · '+viewer.name,W_/2,30,16,'#a5e8ca','center');}
 }
+// Cache static terrain separately from moving storm markers and contestants.
+// Canvas dimensions depend only on the displayed map, not the world size.
+let mapCacheLayout=null;const mapCache=new Map();
+function mapBase(g,mx,my,m,full,layout){
+ const k=m/ctx.W;
+ g.fillStyle='#86b957';g.fillRect(mx,my,m,m);
+ if(!layout)return;
+ biomeGround(g,layout,mx,my,k);
+ for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
+ for(const d of layout.sites)districtGround(g,d,mx,my,k);
+ for(const n of layout.natural||[])if(n.kind==='grassbank'){
+   const p=pondFor(n);g.fillStyle='#72b2bf';g.beginPath();g.ellipse(mx+p.x*k,my+p.y*k,p.rx*k,p.ry*k,p.angle,0,Math.PI*2);g.fill();
+ }
+ g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#777f7c';
+ for(const r of layout.roadRoutes){g.lineWidth=Math.max(1,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}
+ g.restore();
+ if(full){
+   g.fillStyle='#3b4c4b';
+   for(const p of ctx.buildings)g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));
+   for(const p of ctx.walls)if(p.kind&&!p.interior){g.fillStyle=p.col||'#647d6e';g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));}
+   g.fillStyle='#3c6746';for(const b of ctx.bushes)if(b.r>=30){g.beginPath();g.arc(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),0,Math.PI*2);g.fill();}
+ }
+}
 function mapGraphic(mx,my,m,full=false){
  const {g,zone:z,P,W,mapLayout:layout}=ctx,k=m/W;
- g.save();g.beginPath();g.rect(mx,my,m,m);g.clip();rect(mx,my,m,m,'#86b957',0);
- if(layout){
-   for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
-   for(const d of layout.sites)districtGround(g,d,mx,my,k);
-   for(const n of layout.natural||[])if(n.kind==='grassbank')drawPond(n,mx,my,k,false);
-   g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#777f7c';for(const r of layout.roadRoutes){g.lineWidth=Math.max(1,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}g.restore();
-   for(const p of ctx.buildings)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),'#3b4c4b',0);
-   if(full){for(const p of ctx.walls)if(p.kind&&!p.interior)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),p.col||'#647d6e',1);for(const b of ctx.bushes)if(b.r>=30)circ(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),'#3c6746');}
+ g.save();g.beginPath();g.rect(mx,my,m,m);g.clip();
+ if(mapCacheLayout!==layout){mapCacheLayout=layout;mapCache.clear();}
+ const key=String(full)+':'+Math.round(m);
+ let tile=mapCache.get(key);
+ if(!tile){
+   tile=globalThis.document?.createElement?.('canvas');
+   if(tile?.getContext){tile.width=tile.height=Math.ceil(m);const mg=tile.getContext('2d');if(mg){mapBase(mg,0,0,tile.width,full,layout);if(mapCache.size>=4)mapCache.clear();mapCache.set(key,tile);}else tile=null;}
  }
+ if(tile?.getContext)g.drawImage(tile,mx,my,m,m);else mapBase(g,mx,my,m,full,layout);
  g.strokeStyle='#c4a8ff';g.lineWidth=full?3:1.5;g.beginPath();g.arc(mx+z.x*k,my+z.y*k,z.r*k,0,Math.PI*2);g.stroke();
  if(z.to){g.setLineDash(full?[5,4]:[]);g.strokeStyle='#fff';g.lineWidth=full?2:1;g.beginPath();g.arc(mx+z.to.x*k,my+z.to.y*k,z.to.r*k,0,Math.PI*2);g.stroke();g.setLineDash([]);}
  for(const d of ctx.DISTRICTS){
-  if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(9,Math.min(15,m*.028));if(m<440){const lines=d.name.split(' ');text(lines[0],x,y-size*.55,size,'#fff8df','center');text(lines.slice(1).join(' '),x,y+size*.55,size,'#fff8df','center');}else text(d.name,x,y,size,'#fff8df','center');}
+  if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(12,m*.020));text(m<280?d.short.slice(0,5):m<540?d.short:d.name,x,y,size,'#fff8df','center');}
   else circ(mx+d.x*m,my+d.y*m,2.2,'#e4d8a9');
  }
  for(const c of ctx.loot)if(c.vault&&!c.opened){

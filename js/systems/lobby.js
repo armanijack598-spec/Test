@@ -43,6 +43,17 @@ export function createLobbyUI({profile}){
     const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
     if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',vaultRequirements(v).map(r=>r.goal+r.suffix+' '+r.name.toLowerCase()).join(' · ')+' · '+chestOpenSeconds({vault:true})+'s uninterrupted unlock'));}}
   }
+  const deployment=$('deployment');
+  if(deployment){
+    const selected=deployment.value||'random';
+    const random=el('option','Random deployment');random.value='random';deployment.replaceChildren(random);
+    for(const region of new Set(DISTRICTS.map(d=>d.region))){
+      const group=el('optgroup');group.label=region;
+      for(const d of DISTRICTS.filter(d=>d.region===region)){const option=el('option',d.name);option.value=d.id;group.appendChild(option);}
+      deployment.appendChild(group);
+    }
+    deployment.value=DISTRICTS.some(d=>d.id===selected)?selected:'random';
+  }
   $('deployment')?.addEventListener('change',landingInfo);$('game-mode')?.addEventListener('change',landingInfo);
   const pickup=$('auto-weapon-pickup');if(pickup){pickup.checked=profile.data.settings.autoPickupWeapons;pickup.addEventListener('change',()=>profile.setSetting('autoPickupWeapons',pickup.checked));}
   $('locker-kind')?.addEventListener('change',()=>render());$('shop-kind')?.addEventListener('change',()=>render());

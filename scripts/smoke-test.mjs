@@ -1,5 +1,6 @@
-import {AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../js/config.js';
+import {W,N,AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../js/config.js';
 import assert from 'node:assert/strict';
+import {MAP_BUDGET} from '../js/systems/match.js';
 
 const noop = () => {};
 const globalEvents = new Map();
@@ -33,11 +34,11 @@ globalThis.setTimeout = noop;
 
 const game = await import('../js/game.js');
 assert.equal(game.state, 'menu');
-assert.equal(game.ents.length, 30, 'expected player plus 29 bots');
+assert.equal(game.ents.length, N, 'expected 60 contestants');
 
 window.__lc.start();
 assert.equal(game.state, 'play');
-assert.equal(game.ents.length, 30);
+assert.equal(game.ents.length, N);
 assert.doesNotThrow(() => window.__lc.draw(), 'first gameplay frame must render after match start');
 assert.equal(game.P.col,'#ff5a36','default cosmetic is the original character color');
 assert.ok(drawnSprites.some(src=>src?.includes('pistol.png')),'equipped classic item sprite must actually render');
@@ -55,7 +56,7 @@ window.__lc.start();
 const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
 assert.ok(chest, 'standard chest should spawn');
 game.P.x = chest.x; game.P.y = chest.y;
-for(const e of game.ents.slice(1)){e.x=chest.x<2800?5400:200;e.y=chest.y<2800?5400:200;e.think=99;e.goal=null;e.target=null;}
+for(const e of game.ents.slice(1)){e.x=chest.x<W/2?W-200:200;e.y=chest.y<W/2?W-200:200;e.think=99;e.goal=null;e.target=null;}
 globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
 assert.equal(chest.opened, false, 'chest should require a short opening interaction');
 for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
@@ -105,8 +106,8 @@ console.log('Match reset regression passed.');
 const { DISTRICTS } = await import('../js/systems/match.js');
 for(const d of DISTRICTS){
   window.__lc.start(d.id);
-  assert.ok(Math.hypot(game.P.x-d.x*5600,game.P.y-d.y*5600)<=490.01, 'deployment in '+d.name);
-  assert.equal(game.ents.length,30);
+  assert.ok(Math.hypot(game.P.x-d.x*W,game.P.y-d.y*W)<=490.01, 'deployment in '+d.name);
+  assert.equal(game.ents.length,N);
   assert.doesNotThrow(()=>window.__lc.draw());
 }
 window.__lc.start('random');
@@ -125,8 +126,8 @@ assert.deepEqual(window.__lc.buttons.map(b=>b.id),['mapClose','mapPin'],'only ma
 const pin=window.__lc.buttons.find(b=>b.id==='mapPin');
 const mapTap={clientX:pin.x+pin.w*.75,clientY:pin.y+pin.h*.25,pointerType:'touch',pointerId:9,preventDefault:noop};
 canvasEvents.get('pointerdown')(mapTap);
-assert.ok(Math.abs(window.__lc.s.waypoint.x-4200)<.01);
-assert.ok(Math.abs(window.__lc.s.waypoint.y-1400)<.01);
+assert.ok(Math.abs(window.__lc.s.waypoint.x-W*.75)<.01);
+assert.ok(Math.abs(window.__lc.s.waypoint.y-W*.25)<.01);
 canvasEvents.get('pointerdown')(mapTap);
 assert.equal(window.__lc.s.waypoint,null,'tapping existing waypoint clears it');
 canvasEvents.get('pointerdown')(mapTap);
@@ -166,9 +167,9 @@ console.log('Spectator lifecycle passed.');
 
 window.__lc.start();
 assert.equal(game.P.slots.length,5);
-assert.equal(game.loot.filter(ammoTypeOf).length,49);
+assert.equal(game.loot.filter(ammoTypeOf).length,MAP_BUDGET.ammoPerFamily*AMMO_IDS.length);
 const supplies=game.loot.filter(l=>['med','bandage','shield_small','shield_large','adrenaline','repair'].includes(l.type));
-assert.ok(supplies.length<40,'consumables should be uncommon floor loot');
+assert.ok(supplies.length===MAP_BUDGET.supplies,'consumables should be uncommon floor loot');
 // Isolate reward accounting from nearby bots, which can legitimately collect
 // chest drops before the player does. Keep the live simulation running.
 const supplyTypes=['med','bandage','shield_small','shield_large','adrenaline','repair'];
@@ -179,7 +180,7 @@ for(const rare of [false,true]){
   assert.ok(opened,rare?'rare chest must spawn':'standard chest must spawn');
   game.P.x=opened.x;game.P.y=opened.y;
   for(const e of game.ents.slice(1)){
-    e.x=opened.x<2800?5400:200;e.y=opened.y<2800?5400:200;
+    e.x=opened.x<W/2?W-200:200;e.y=opened.y<W/2?W-200:200;
     e.think=99;e.goal=null;e.target=null;
   }
   const beforeAmmo={...game.P.ammoReserve}, beforeSupplies=inventorySupplies();
@@ -214,7 +215,7 @@ assert.equal(vaults.length,VAULT_CHALLENGES.length);assert.equal(new Set(vaults.
 assert.deepEqual(vaults.map(l=>l.challenge.weapon).sort(),VAULT_CHALLENGES.map(l=>l.weapon).sort());
 assert.ok(vaults.every(l=>GUNS[l.challenge.weapon].exotic));
 const frost=vaults.find(l=>l.poi==='works');
-for(const e of game.ents.slice(1)){e.x=5400;e.y=5400;e.think=999;e.goal=null;e.target=null;}
+for(const e of game.ents.slice(1)){e.x=W-200;e.y=W-200;e.think=999;e.goal=null;e.target=null;}
 game.P.x=frost.x;game.P.y=frost.y;
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(frost.opened,false,'locked vault rejects interaction');
@@ -386,7 +387,8 @@ for(const [id,mode] of Object.entries(MODES)){
   assert.equal(remainingTeams(game.ents).size,mode.boss?2:mode.count/mode.size);
   assert.equal(game.ents.filter(e=>allied(e,game.P)).length,mode.boss?0:mode.size-1);
   assert.equal(game.P.hp,mode.boss?600:100);
-  assert.equal(game.zone.t,mode.steady?10:mode.blitz?25:60);
+  if(mode.boss)assert.ok(game.ents.slice(1).every(e=>Math.hypot(e.x-game.P.x,e.y-game.P.y)<=2300),'boss hunters deploy in local region');
+  assert.equal(game.zone.t,mode.steady?10:mode.blitz?35:90);
   assert.doesNotThrow(()=>window.__lc.draw());
   for(let i=0;i<20;i++)window.__lc.step(1/60);
   assert.equal(game.state,'play');
@@ -403,3 +405,10 @@ for(const e of game.ents)if(e.team!==teammate.team)e.hp=0;
 window.__lc.step(1/60);assert.equal(game.state,'over');assert.equal(elements.title.textContent,'You won!');
 window.__lc.start('random','solo');assert.equal(game.P.maxHp,undefined,'mode stats reset');
 console.log('Seven mode starts, team immunity, team victory and reset passed.');
+
+// Static map backing should allocate once, not regenerate for every HUD frame.
+let mapTiles=0;
+document.createElement=tag=>{assert.equal(tag,'canvas');mapTiles++;return {getContext:()=>canvasContext};};
+window.__lc.draw();const tileCount=mapTiles;assert.ok(tileCount>0);
+window.__lc.draw();assert.equal(mapTiles,tileCount,'minimap background cached between frames');
+console.log('Expanded minimap background caching passed.');

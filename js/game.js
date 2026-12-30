@@ -52,7 +52,7 @@ const renderContext={
   get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, get waypoint(){return waypoint}, setWaypoint, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
   get autoAim(){return input.autoAim}, get pressed(){return input.pressed}, get touchUI(){return input.touchUI},
   get hidden(){return hidden}, get dist(){return dist}, get TAU(){return TAU}, toggleAim:()=>input.toggleAim(),
-  GUNS,ZR:[2100,1450,900,520,260,80],HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
+  GUNS,ZR:ZONE_RADII,HEAL,W,TAU,dist,hidden,circ:null,rect:null,text:null,
   nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap,selectItem,useSelected,inventoryOpen:()=>inventoryUI.open
 };
 const {circ,rect,text}=createCanvasTools(g,TAU);

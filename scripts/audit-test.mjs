@@ -4,7 +4,7 @@ import {createInventorySystem,makeLoadout,selectSlot,rearrange,dropSlot,dropAmmo
 import {createCombatSystem} from '../js/systems/combat.js';
 import {createSimulationSystem} from '../js/systems/simulation.js';
 import {createWorld} from '../js/systems/world.js';
-import {createZoneSystem} from '../js/systems/zone.js';
+import {createZoneSystem,ZONE_RADII} from '../js/systems/zone.js';
 
 const noop=()=>{},dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const entity=(x=100,y=100)=>({x,y,r:16,hp:100,armor:0,cd:0,rel:0,heal:0,a:0,kills:0,name:'Fixture',...makeLoadout({k:'pistol',ammo:5},true)});
@@ -44,9 +44,20 @@ ctx.shots.push({x:p.x,y:p.y,vx:9000,vy:0,life:1,dmg:20,own:p},{x:rival.x,y:rival
 sim.update(1/30);
 assert.deepEqual(result,[false,1,true],'simultaneous eliminations are a draw');
 assert.equal(p.hp,0);assert.equal(rival.hp,0);
-const zone={x:500,y:500,r:4000,phase:0,t:60};
-const storm=createZoneSystem({W:5600,rnd:(a,b)=>(a+b)/2,zone,clearCenter:q=>q.x>=200&&q.y>=200});
+const zone={x:500,y:500,r:10500,phase:0,t:60};
+const storm=createZoneSystem({W:14000,rnd:(a,b)=>(a+b)/2,zone,clearCenter:q=>q.x>=200&&q.y>=200});
 storm.updateZone(1/60);assert.ok(zone.to&&dist(zone,zone.to)+zone.to.r<=zone.r);
+for(const steady of [false,true])for(const blitz of [false,true]){
+ const z={x:7000,y:7000,r:10500,phase:0,t:90,steady,blitz,shrinking:false};
+ const sys=createZoneSystem({W:14000,rnd:(a,b)=>(a+b)/2,zone:z});
+ for(let t=0;t<1000&&z.phase<ZONE_RADII.length;t++){
+   const prior=z.r;sys.updateZone(1);assert.ok(z.r<=prior+1e-6,'storm cannot expand');
+   if(z.to)assert.ok(dist(z,z.to)+z.to.r<=z.r+1e-6,'next circle must remain nested');
+ }
+ assert.equal(z.phase,ZONE_RADII.length,'expanded storm must finish all phases');
+ assert.equal(z.r,80);
+}
+
 
 // Bounded seeded gameplay-state checks. Only isolated fixtures, no browser
 // sessions, network requests, saved profiles, or generated executable code.

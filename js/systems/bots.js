@@ -40,8 +40,9 @@ export function createBotSystem(ctx) {
     let focus=null,focusDist=850;
     if(wantsExotic&&e.vaultPlan&&!e.vaultPlan.opened&&ctx.dist(e.vaultPlan,safe)<safe.r*.9&&ctx.dist(e,e.vaultPlan)<1750){focus=e.vaultPlan;focusDist=ctx.dist(e,focus);}
     if(wantsExotic&&!focus)for(const v of ctx.loot){
+      if(!v.vault||v.opened)continue;
       const d=ctx.dist(e,v);
-      if(v.vault&&!v.opened&&d<focusDist&&ctx.dist(v,safe)<safe.r*.9){focus=v;focusDist=d;}
+      if(d<focusDist&&ctx.dist(v,safe)<safe.r*.9){focus=v;focusDist=d;}
     }
     if(focus)e.vaultPlan=focus;else e.vaultPlan=null;
     if(focus&&ctx.canOpenVault?.(e,focus)){e.goal={x:focus.x,y:focus.y,chest:focus};return;}
@@ -51,12 +52,14 @@ export function createBotSystem(ctx) {
     const needsAmmo=!!challenge?.ammo&&(e.ammoReserve[challenge.ammo.id]||0)<challenge.ammo.amount;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
-      const distance=ctx.dist(e,it);
+      const dx=e.x-it.x,dy=e.y-it.y,limit=needsForeign?3000:750;
+      if(Math.abs(dx)>limit||Math.abs(dy)>limit)continue;
+      const distance=Math.hypot(dx,dy);
       const localChest=needsChests&&it.type==='chest'&&!it.rare&&!it.resupply&&it.poi===challenge.poi;
       const foreignChest=needsForeign&&!needsChests&&it.type==='chest'&&!it.rare&&!it.resupply&&it.poi&&it.poi!==challenge.poi&&ctx.dist(it,safe)<safe.r*.9;
       const vaultAmmo=needsAmmo&&ammoTypeOf(it)===challenge.ammo.id;
-      const d=distance*(localChest ? .45 : foreignChest ? .32 : vaultAmmo ? .65 : it.resupply ? .75 : 1);
-      if(d>=ld||distance>(foreignChest?1500:localChest?750:it.resupply?660:500))continue;
+      const d=distance*(localChest ? .45 : foreignChest ? .15 : vaultAmmo ? .65 : it.resupply ? .75 : 1);
+      if(d>=ld||distance>(foreignChest?3000:localChest?750:it.resupply?660:500))continue;
       const count=gunItems(e).length;
       const want=it.vault?ctx.canOpenVault?.(e,it):it.type==='chest'?!it.opened&&(it.resupply?(reserveFor(e)<35||e.hp<80||e.armor<50):(localChest||foreignChest||count<2||reserveFor(e)<20||e.slots.includes(null))):
         it.type==='gun'?(count<2&&canStore(e,it)||ctx.GUNS[it.gun.k].exotic&&e.slots.some(s=>s?.k&&!ctx.GUNS[s.k].exotic)):
@@ -68,7 +71,7 @@ export function createBotSystem(ctx) {
     else if(focus&&vaultRequirements(challenge,e,ctx.time).filter(c=>!c.done).every(c=>c.name==='POI time'||c.name==='Match time')&&focusDist<500)
       e.goal={x:focus.x,y:focus.y,chest:null};
     else if (!e.goal || e.goal.chest?.opened || ctx.dist(e, e.goal) < 30)
-      e.goal = { x: ctx.clamp(safe.x + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50), y: ctx.clamp(safe.y + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50) };
+      e.goal = { x: ctx.clamp(e.x + ctx.rnd(-1, 1) * Math.min(safe.r, 1100), 50, ctx.W - 50), y: ctx.clamp(e.y + ctx.rnd(-1, 1) * Math.min(safe.r, 1100), 50, ctx.W - 50) };
   }
 
   function updateBot(e, dt) {
