@@ -15,22 +15,46 @@ export function districtAt(x,y,size,margin=0){
   return DISTRICTS.find(d=>Math.hypot(x-d.x*size,y-d.y*size)<=d.radius+margin)||null;
 }
 export function buildPOILayout({W,addWall,buildings,bushes}){
-  const roads=[],sites=[],props=[],lootAnchors=[],spawnAnchors=[],natural=[];
-  function segment(x1,y1,x2,y2){
-    if(Math.abs(x1-x2)<1&&Math.abs(y1-y2)<1)return;
-    const h=Math.abs(x1-x2)>=Math.abs(y1-y2),half=52;
-    roads.push({x:Math.min(x1,x2)-half,y:Math.min(y1,y2)-half,w:Math.abs(x2-x1)+half*2,h:Math.abs(y2-y1)+half*2,axis:h?'h':'v'});
+  const roads=[],roadRoutes=[],sites=[],props=[],lootAnchors=[],spawnAnchors=[],natural=[];
+  // Each connector has straight entrances and two tangent cubic corner pieces.
+  // Short segment bounds drive scenery placement; a continuous centerline drives
+  // both the world and minimap, so road edges never form overlapping rectangles.
+  function connector(a,b,horizontal,index){
+    const start={x:a.x*W,y:a.y*W},end={x:b.x*W,y:b.y*W};
+    const along=horizontal?'x':'y',across=horizontal?'y':'x';
+    const span=end[along]-start[along],lead=Math.min(610,span*.35);
+    const entry={...start,[along]:start[along]+lead},exit={...end,[along]:end[along]-lead};
+    const mid={[along]:(entry[along]+exit[along])/2,[across]:(entry[across]+exit[across])/2+(index%2?1:-1)*(95+index%3*18)};
+    const points=[start,entry],corners=[];
+    function bend(from,to){
+      const d=(to[along]-from[along])*.45;
+      const c1={...from,[along]:from[along]+d},c2={...to,[along]:to[along]-d};
+      const first=points.length-1;
+      for(let i=1;i<=12;i++){
+        const t=i/12,u=1-t;
+        points.push({x:u*u*u*from.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*to.x,y:u*u*u*from.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*to.y});
+      }
+      corners.push({from:first,to:points.length-1});
+    }
+    bend(entry,mid);bend(mid,exit);points.push(end);
+    const width=104,half=58; // include shoulder in the placement exclusion
+    for(let i=1;i<points.length;i++){
+      const p=points[i-1],q=points[i];
+      roads.push({x:Math.min(p.x,q.x)-half,y:Math.min(p.y,q.y)-half,w:Math.abs(p.x-q.x)+half*2,h:Math.abs(p.y-q.y)+half*2,route:index,kind:i===1||i===points.length-1?'straight':'corner'});
+    }
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+    roadRoutes.push({id:index,from:a.id,to:b.id,points,corners,width,x:Math.min(...xs)-half,y:Math.min(...ys)-half,w:Math.max(...xs)-Math.min(...xs)+half*2,h:Math.max(...ys)-Math.min(...ys)+half*2});
   }
-  // Offset the locations and use jogged connector roads instead of a perfect grid.
   for(let row=0;row<3;row++)for(let col=0;col<3;col++){
-    const a=DISTRICTS[row*3+col],x=a.x*W,y=a.y*W;
-    if(col<2){const b=DISTRICTS[row*3+col+1],xx=b.x*W,yy=b.y*W,mid=(x+xx)/2;segment(x,y,mid,y);segment(mid,y,mid,yy);segment(mid,yy,xx,yy);}
-    if(row<2){const b=DISTRICTS[(row+1)*3+col],xx=b.x*W,yy=b.y*W,mid=(y+yy)/2;segment(x,y,x,mid);segment(x,mid,xx,mid);segment(xx,mid,xx,yy);}
+    const a=DISTRICTS[row*3+col];
+    if(col<2)connector(a,DISTRICTS[row*3+col+1],true,roadRoutes.length);
+    if(row<2)connector(a,DISTRICTS[(row+1)*3+col],false,roadRoutes.length);
   }
   for(const [fx,fy,rx,ry,kind] of [[.34,.33,260,205,'woodland'],[.67,.34,250,210,'grassbank'],[.33,.66,280,205,'woodland'],[.67,.67,260,225,'ridge']]){
     const x=fx*W,y=fy*W;natural.push({x,y,rx,ry,kind});
     for(let i=0;i<14;i++){
       const a=i*2.39996,r=.19+.72*Math.sqrt((i+1)/14),px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
+      if(roads.some(r=>px+42>r.x&&px-42<r.x+r.w&&py+42>r.y&&py-42<r.y+r.h))continue;
       if(kind==='ridge'&&i%3===0)addWall({x:px-35,y:py-27,w:70,h:54,kind:'stone',col:'#978e7d'});
       else bushes.push({x:px,y:py,r:28+i%4*4});
     }
@@ -126,5 +150,5 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
         loot(-550,0);loot(550,0);break;
     }
   }
-  return {sites,roads,props,lootAnchors,spawnAnchors,natural};
+  return {sites,roads,roadRoutes,props,lootAnchors,spawnAnchors,natural};
 }

@@ -1,4 +1,4 @@
-import {ammoTypeOf} from '../config.js';
+import {ammoTypeOf,vaultRequirements} from '../config.js';
 import { activeGun,gunItems,canStore,canUse,useSlot,selectSlot,supplyCount,reserveFor } from "./inventory.js";
 export function createBotSystem(ctx) {
   const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
@@ -31,18 +31,35 @@ export function createBotSystem(ctx) {
       e.urgent = true; return;
     }
     e.urgent = false;
+    // Compete for a nearby vault without bypassing any of its checks. Bots
+    // that already have an exotic return to ordinary survival priorities.
+    const wantsExotic=!best&&e.hp>45&&!gunItems(e).some(w=>ctx.GUNS[w.k].exotic);
+    let focus=null,focusDist=850;
+    if(wantsExotic)for(const v of ctx.loot){
+      const d=ctx.dist(e,v);
+      if(v.vault&&!v.opened&&d<focusDist&&ctx.dist(v,safe)<safe.r*.9){focus=v;focusDist=d;}
+    }
+    if(focus&&ctx.canOpenVault?.(e,focus)){e.goal={x:focus.x,y:focus.y,chest:focus};return;}
+    const challenge=focus?.challenge;
+    const needsChests=!!challenge&&(e.poiChests?.[challenge.poi]||0)<challenge.chests;
+    const needsAmmo=!!challenge?.ammo&&(e.ammoReserve[challenge.ammo.id]||0)<challenge.ammo.amount;
     let l = null, ld = 500;
     for (const it of ctx.loot) {
       const distance=ctx.dist(e,it);
-      const d=it.resupply?distance*.75:distance;if(d>=ld||distance>(it.resupply?660:500))continue;
+      const localChest=needsChests&&it.type==='chest'&&!it.rare&&!it.resupply&&it.poi===challenge.poi;
+      const vaultAmmo=needsAmmo&&ammoTypeOf(it)===challenge.ammo.id;
+      const d=distance*(localChest ? .45 : vaultAmmo ? .65 : it.resupply ? .75 : 1);
+      if(d>=ld||distance>(localChest?750:it.resupply?660:500))continue;
       const count=gunItems(e).length;
-      const want=it.vault?ctx.canOpenVault?.(e,it):it.type==='chest'?!it.opened&&(it.resupply?(reserveFor(e)<35||e.hp<80||e.armor<50):(count<2||reserveFor(e)<20||e.slots.includes(null))):
+      const want=it.vault?ctx.canOpenVault?.(e,it):it.type==='chest'?!it.opened&&(it.resupply?(reserveFor(e)<35||e.hp<80||e.armor<50):(localChest||count<2||reserveFor(e)<20||e.slots.includes(null))):
         it.type==='gun'?(count<2&&canStore(e,it)||ctx.GUNS[it.gun.k].exotic&&e.slots.some(s=>s?.k&&!ctx.GUNS[s.k].exotic)):
-        ammoTypeOf(it)?canStore(e,it)&&e.slots.some(s=>s?.k&&ctx.GUNS[s.k].ammoType===ammoTypeOf(it)):
+        ammoTypeOf(it)?canStore(e,it)&&(vaultAmmo||e.slots.some(s=>s?.k&&ctx.GUNS[s.k].ammoType===ammoTypeOf(it))):
         canStore(e,it)&&canUse(e,it.type);
       if (want && d < ld) { l = it; ld = d; }
     }
     if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest'||l.vault ? l : null };
+    else if(focus&&vaultRequirements(challenge,e,ctx.time).filter(c=>!c.done).every(c=>c.name==='POI time'||c.name==='Match time')&&focusDist<500)
+      e.goal={x:focus.x,y:focus.y,chest:null};
     else if (!e.goal || e.goal.chest?.opened || ctx.dist(e, e.goal) < 30)
       e.goal = { x: ctx.clamp(safe.x + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50), y: ctx.clamp(safe.y + ctx.rnd(-.8, .8) * Math.min(safe.r, 900), 50, ctx.W - 50) };
   }

@@ -1,4 +1,4 @@
-import {AMMO_TYPES,ammoTypeOf} from '../config.js';
+import {AMMO_TYPES,ammoTypeOf,chestOpenSeconds} from '../config.js';
 import { WEAPON_WIDTHS, SPRITE_IDS, weaponSprite, spritePath } from './sprites.js';
 import {activeGun,activeItem,isGun,itemName,itemSprite,supplyCount,reserveFor} from "./inventory.js";
 // Stable ground decoration is visual only. It never consumes gameplay RNG,
@@ -112,7 +112,7 @@ export function createRenderer(ctx) {
       const g=ctx.g,x=chest.x,y=chest.y,checks=ctx.vaultStatus?.(ctx.P,chest)||[],ready=checks.every(r=>r.done);
       circ(x,y,34,ready?'#9fedbd55':'#c292f855');
       rect(x-26,y-22,52,44,'#263447',7);rect(x-22,y-18,44,36,ready?'#76d6a0':'#8256b1',5);
-      rect(x-11,y-10,22,20,'#24394a',4);text(ready?'OPEN':'LOCK',x,y,9,'#f5eaff','center');
+      rect(x-11,y-10,22,20,'#24394a',4);text(ready?'READY':'LOCK',x,y,9,'#f5eaff','center');
       text(ctx.GUNS[chest.challenge.weapon].n,x,y-37,12,'#f4e7ff','center');
       if(ctx.P&&ctx.dist(ctx.P,chest)<135)checks.forEach((r,i)=>text((r.done?'✓ ':'')+r.label,x,y+34+i*15,11,r.done?'#a3f8ba':'#fff1d8','center'));
     }else if(chest.resupply){
@@ -123,7 +123,7 @@ export function createRenderer(ctx) {
       text('SUPPLIES',x,y-34,11,'#e5fcff','center');
     }else drawSprite(key,chest.x,chest.y,62,52);
     if(ctx.openingChest?.chest===chest){
-      const g=ctx.g;g.strokeStyle='#f3f4d0';g.lineWidth=4;g.beginPath();g.arc(chest.x,chest.y,39,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,ctx.openingChest.t/.72));g.stroke();
+      const g=ctx.g;g.strokeStyle='#f3f4d0';g.lineWidth=4;g.beginPath();g.arc(chest.x,chest.y,39,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,ctx.openingChest.t/chestOpenSeconds(chest)));g.stroke();
     }
     if(chest.opened){
       const g=ctx.g;g.save();g.strokeStyle='rgba(255,239,180,.8)';g.lineWidth=2;
@@ -215,11 +215,24 @@ export function createRenderer(ctx) {
     const held=activeItem(e);if(isGun(held))gunModel(held,e.x,e.y,e.a,false);else if(held)drawSprite(itemSprite(held),e.x+Math.cos(e.a)*14,e.y+Math.sin(e.a)*14,23,23);
   }
   const floors={cabin:'#b49a72',utility:'#b0bcc0',warehouse:'#9aa7ab',glasshouse:'#b0cdb5',market:'#cfb995',station:'#c8baaa',adobe:'#d3ae7d',lab:'#b4ced0'};
-  function street(r,minX,maxX,minY,maxY){
-    if(r.x+r.w<minX||r.x>maxX||r.y+r.h<minY||r.y>maxY)return;
-    rect(r.x-6,r.y-6,r.w+12,r.h+12,'#626d55',3);rect(r.x,r.y,r.w,r.h,'#a6a99e',0);
-    if(r.axis==='h'){rect(r.x,r.y+9,r.w,3,'#c8c2ab',0);rect(r.x,r.y+r.h-12,r.w,3,'#c8c2ab',0);for(let x=r.x+22+Math.max(0,Math.floor((minX-r.x-22)/66))*66;x<Math.min(r.x+r.w-20,maxX+66);x+=66)rect(x,r.y+r.h/2-2,34,4,'#e0d4a4',1);}
-    else{rect(r.x+9,r.y,3,r.h,'#c8c2ab',0);rect(r.x+r.w-12,r.y,3,r.h,'#c8c2ab',0);for(let y=r.y+22+Math.max(0,Math.floor((minY-r.y-22)/66))*66;y<Math.min(r.y+r.h-20,maxY+66);y+=66)rect(r.x+r.w/2-2,y,4,34,'#e0d4a4',1);}
+  function streets(routes,minX,maxX,minY,maxY){
+    const g=ctx.g,visible=routes.filter(r=>r.x+r.w>=minX&&r.x<=maxX&&r.y+r.h>=minY&&r.y<=maxY);
+    g.save();g.lineJoin='round';g.lineCap='round';
+    const trace=r=>{g.beginPath();g.moveTo(r.points[0].x,r.points[0].y);for(const p of r.points.slice(1))g.lineTo(p.x,p.y);};
+    // Draw each material across the entire network before the next layer:
+    // shoulders, road edge, asphalt and a center marking through every bend.
+    for(const [width,color] of [[116,'#626d55'],[104,'#c8c2ab'],[96,'#a6a99e']]){
+      g.lineWidth=width;g.strokeStyle=color;for(const r of visible){trace(r);g.stroke();}
+    }
+    g.lineCap='butt';g.lineWidth=4;g.strokeStyle='#e0d4a4';g.setLineDash([34,32]);
+    for(const r of visible){
+      // Keep junction centers clear of lane markings.
+      const pts=r.points,a=pts[0],b=pts[1],z=pts.at(-1),y=pts.at(-2);
+      const inset=(p,q)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);return {x:p.x+(q.x-p.x)*90/d,y:p.y+(q.y-p.y)*90/d};};
+      const first=inset(a,b),last=inset(z,y);g.beginPath();g.moveTo(first.x,first.y);
+      for(const p of pts.slice(1,-1))g.lineTo(p.x,p.y);g.lineTo(last.x,last.y);g.stroke();
+    }
+    g.restore();
   }
   function groundVegetation(d){
     const g=ctx.g,{x,y,r,kind,rotation,variant}=d;
@@ -453,7 +466,7 @@ function draw(){
  if(layout){
   for(const n of layout.natural||[])if(seen(n.x,n.y,Math.max(n.rx,n.ry)))naturalGround(n);
   for(const d of layout.sites)if(seen(d.cx,d.cy,920))siteGround(d);
-  for(const r of layout.roads)street(r,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
+  streets(layout.roadRoutes,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
   for(const p of layout.props)if(seen(p.x+p.w/2,p.y+p.h/2,Math.max(p.w,p.h)/2))groundProp(p);
   vegetation(layout,seen);
  }
@@ -500,7 +513,7 @@ function mapGraphic(mx,my,m,full=false){
    for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
    for(const d of layout.sites)districtGround(g,d,mx,my,k);
    for(const n of layout.natural||[])if(n.kind==='grassbank')drawPond(n,mx,my,k,false);
-   for(const r of layout.roads)rect(mx+r.x*k,my+r.y*k,r.w*k,r.h*k,'#777f7c',0);
+   g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#777f7c';for(const r of layout.roadRoutes){g.lineWidth=Math.max(1,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}g.restore();
    for(const p of ctx.buildings)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),'#3b4c4b',0);
    if(full){for(const p of ctx.walls)if(p.kind&&!p.interior)rect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k),p.col||'#647d6e',1);for(const b of ctx.bushes)if(b.r>=30)circ(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),'#3c6746');}
  }
@@ -592,7 +605,7 @@ function hud(){
  btn('heal',right-(compactHeal?columnGap:0),base-rowGap,rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
  btn('rel',compactReload?right-2*columnGap:right,compactReload?base:base-2*rowGap,rad,'Reload','',()=>reload(P));
  btn('aim',right-(portrait?70:columnGap),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
- const c=nearbyChest(P),l=nearGun(P),locked=c?.vault&&!ctx.vaultStatus(P,c).every(r=>r.done);if(c&&(!locked||!l))btn('openChest',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Opening':'OPEN',c.vault?'Exotic vault':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/.72:0);else if(l)btn('take',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
+ const c=nearbyChest(P),l=nearGun(P),locked=c?.vault&&!ctx.vaultStatus(P,c).every(r=>r.done);if(c&&(!locked||!l))btn('openChest',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Opening':'OPEN',c.vault?'Exotic vault':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/chestOpenSeconds(c):0);else if(l)btn('take',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
   return { draw, get buttons(){return buttons;} };

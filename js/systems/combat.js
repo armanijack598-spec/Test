@@ -4,7 +4,7 @@ export function createCombatSystem(ctx) {
   const HEAL = 1.4, CRIT_MULTIPLIER = 1.75;
   function reload(e) { const w=activeGun(e); if(e.hp>0&&!e.heal&&w&&!e.rel&&reserveFor(e,w)>0&&w.ammo<ctx.GUNS[w.k].mag){e.reloadItem=w;e.rel=ctx.GUNS[w.k].rel;} }
   function fire(e, followUp=false) {
-    if(e.hp<=0||e.heal>0||e.cd>0||e.rel>0)return;
+    if(e.hp<=0||e.heal>0||e.cd>0||e.rel>0||e.vaultChannel)return;
     const w=activeGun(e);if(!w)return;
     const s=ctx.GUNS[w.k];
     if (w.ammo <= 0) { reload(e); return; }
@@ -26,10 +26,12 @@ export function createCombatSystem(ctx) {
   function swap(e,direction=1){cycleSlot(e,direction);}
   function hurt(e, d, by, crit = false) {
     if (e.hp <= 0 || !Number.isFinite(d) || d<=0) return;
+    const before=e.hp+e.armor;e.damageSerial=(e.damageSerial||0)+1;
     const displayedDamage = Math.max(0, Math.round(d));
     if (by && displayedDamage > 0) ctx.fx.push({ x: e.x, y: e.y - e.r - 8, vx: ctx.rnd(-10, 10), vy: -34, t: .9, col: crit ? '#ffe66d' : '#fff2a8', damageText: crit ? `CRIT ${displayedDamage}` : String(displayedDamage) });
     if (by) { const a = Math.min(e.armor, d * .6); e.armor -= a; d -= a; e.hurtBy = by; e.hurtT = 3; }
     e.hp -= d;
+    if(by&&by!==e)ctx.onDamage?.(by,e,before-(Math.max(0,e.hp)+e.armor),e.hp<=0);
     if (e.hp <= 0) {
       e.hp = 0; if (by) by.kills++;
       ctx.feed.unshift({ s: by ? `${by.name} → ${e.name}` : `${e.name} lost to the storm`, t: 5 }); ctx.feed.length = Math.min(ctx.feed.length, 4);

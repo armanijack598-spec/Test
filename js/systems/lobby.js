@@ -1,4 +1,4 @@
-import {GUNS,VAULT_CHALLENGES} from '../config.js';
+import {GUNS,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../config.js';
 import { COSMETICS,TIERS } from './profile.js';
 import {DISTRICTS} from './pois.js';
 export function createLobbyUI({profile}){
@@ -31,12 +31,19 @@ export function createLobbyUI({profile}){
     const d=DISTRICTS.find(d=>d.id===$('deployment')?.value),target=$('deployment-desc');
     if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';
     const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
-    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',[v.chests+' local chests',v.dwell&&v.dwell+'s in POI',v.time&&'match '+v.time+'s',v.shield&&v.shield+' shield'].filter(Boolean).join(' · ')));}}
+    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' vault'),el('span',vaultRequirements(v).map(r=>r.goal+r.suffix+' '+r.name.toLowerCase()).join(' · ')+' · '+chestOpenSeconds({vault:true})+'s uninterrupted unlock'));}}
   }
   $('deployment')?.addEventListener('change',landingInfo);
   const pickup=$('auto-weapon-pickup');if(pickup){pickup.checked=profile.data.settings.autoPickupWeapons;pickup.addEventListener('change',()=>profile.setSetting('autoPickupWeapons',pickup.checked));}
   $('locker-filter')?.addEventListener('change',()=>render());
   $('shop-filter')?.addEventListener('change',()=>render());
+  $('pass-claim-all')?.addEventListener('click',()=>{profile.claimAll();render();});
+  $('pass-prev')?.addEventListener('click',()=>$('lobby-tier-grid').scrollBy?.({left:-500,behavior:'smooth'}));
+  $('pass-forward')?.addEventListener('click',()=>$('lobby-tier-grid').scrollBy?.({left:500,behavior:'smooth'}));
+  $('pass-current')?.addEventListener('click',()=>{
+    const p=profile.data,t=TIERS.find(t=>p.xp>=t.xp&&!p.passClaims.includes(t.level))||TIERS.find(t=>p.xp<t.xp)||TIERS.at(-1);
+    $('lobby-tier-grid').children[t.level-1]?.scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'center'});
+  });
   function render(){
     landingInfo();
     const p=profile.data,tier=TIERS.filter(t=>p.xp>=t.xp).length,next=TIERS[tier];
@@ -52,17 +59,29 @@ export function createLobbyUI({profile}){
     $('lobby-shop-grid').replaceChildren(...(shop.length?shop.map(c=>card(c,'shop')):[el('p','No outfits match this filter.')]));
     $('locker-collection').textContent=p.owned.length+' / '+COSMETICS.length+' collected';
     $('shop-collection').textContent=p.tokens+' tokens available · '+COSMETICS.filter(c=>c.source==='shop'&&p.owned.includes(c.id)).length+' owned';
-    $('pass-progress-label').textContent=tier+' of '+TIERS.length+' rewards unlocked';
-    $('pass-next').textContent=next?'Next reward: '+COSMETICS.find(c=>c.id===next.cosmetic).name+' · '+(next.xp-p.xp)+' XP remaining':'All rewards unlocked';
+    const claimable=TIERS.filter(t=>p.xp>=t.xp&&!p.passClaims.includes(t.level));
+    $('pass-progress-label').textContent=p.passClaims.length+' / '+TIERS.length+' claimed · Tier '+tier;
+    $('pass-next').textContent=next?'Next tier: '+(next.xp-p.xp)+' XP remaining':'All tiers reached';
     $('pass-progress').value=Math.min(p.xp,TIERS.at(-1).xp);
-    $('lobby-next-reward').replaceChildren(...(next?[el('strong',COSMETICS.find(c=>c.id===next.cosmetic).name),el('span','Next Battle Pass outfit')]:[el('strong','Track complete')]));
+    $('pass-claimable').textContent=claimable.length?claimable.length+' reward'+(claimable.length===1?'':'s')+' ready to claim':'0 rewards ready';
+    $('pass-claim-all').disabled=!claimable.length;
+    $('lobby-tab-pass').textContent=claimable.length?'Battle Pass ('+claimable.length+')':'Battle Pass';
+    const upcoming=claimable[0]||next;
+    $('lobby-next-reward').replaceChildren(...(upcoming?[el('strong',COSMETICS.find(c=>c.id===upcoming.cosmetic).name),el('span',claimable.length?claimable.length+' Battle Pass rewards ready':'Next Battle Pass outfit')]:[el('strong','Track complete')]));
     const tiers=TIERS.map(t=>{
-      const c=COSMETICS.find(c=>c.id===t.cosmetic),a=el('article',undefined,'tier-card'),unlocked=p.xp>=t.xp;
-      a.append(el('span','Tier '+t.level,'tier-label'),el('strong',c.name),el('span',t.xp+' XP','cosmetic-info'));
-      const swatch=el('div',undefined,'tier-swatch');swatch.style.background=c.color;a.appendChild(swatch);a.appendChild(el('span',unlocked?'Unlocked':(t.xp-p.xp)+' XP remaining',unlocked?'tier-unlocked':'cosmetic-info'));
-      const b=el('button',p.equipped===c.id?'Equipped':unlocked?'Equip':'Locked');b.disabled=!unlocked||p.equipped===c.id;b.addEventListener('click',()=>{profile.equip(c.id);render();});a.appendChild(b);return a;
+      const c=COSMETICS.find(c=>c.id===t.cosmetic),earned=p.xp>=t.xp,claimed=p.passClaims.includes(t.level),status=claimed?'claimed':earned?'ready':'locked';
+      const a=el('article',undefined,'pass-step '+status);a.setAttribute('data-tier',String(t.level));
+      const head=el('div',undefined,'pass-node');head.append(el('span',claimed?'✓':String(t.level),'pass-number'),el('span','Tier '+t.level,'tier-label'));a.appendChild(head);
+      const box=el('div',undefined,'tier-card');
+      box.appendChild(el('span',claimed?'Claimed':earned?'Ready to claim':'Locked','pass-state'));
+      const sample=el('div',undefined,'cosmetic-swatch pass-swatch');sample.style.setProperty('--skin',c.color);sample.appendChild(el('div',undefined,'cosmetic-helmet'));box.appendChild(sample);
+      box.append(el('strong',c.name),el('span','Outfit','cosmetic-info'),el('span','+'+t.tokens+' tokens','pass-token'),el('span',t.xp.toLocaleString('en-US')+' XP','pass-xp'));
+      const b=el('button',claimed?(p.equipped===c.id?'Equipped':'Equip'):earned?'Claim':(t.xp-p.xp)+' XP to go');
+      b.disabled=(!earned)||(claimed&&p.equipped===c.id);b.type='button';
+      b.addEventListener('click',()=>{if(claimed)profile.equip(c.id);else profile.claimTier(t.level);render();});
+      box.appendChild(b);a.appendChild(box);return a;
     });
-    $('lobby-tier-grid').replaceChildren(...tiers);
+    const track=$('lobby-tier-grid'),scroll=track.scrollLeft;track.replaceChildren(...tiers);if(Number.isFinite(scroll))track.scrollLeft=scroll;
     for(const [id,value] of Object.entries({'stats-matches':p.matches,'stats-wins':p.wins,'stats-top10':p.top10,'stats-best':p.best?'#'+p.best:'—','stats-xp':p.xp,'stats-kills':p.eliminations,'stats-win-rate':p.matches?Math.round(p.wins/p.matches*100)+'%':'0%','stats-streak':p.bestStreak,'stats-time':Math.floor(p.seconds/60)+'m'}))$(id).textContent=value;
     const milestones=[['First deployment',p.matches,1],['Island veteran',p.matches,25],['Top contender',p.top10,10],['Last survivor',p.wins,1],['Champion',p.wins,10],['Collector',p.owned.length,15]];
     $('career-milestones').replaceChildren(...milestones.map(([name,count,goal])=>{const a=el('article',undefined,'milestone-card'),bar=el('progress');bar.max=goal;bar.value=Math.min(count,goal);a.append(el('strong',name),bar,el('span',Math.min(count,goal)+' / '+goal));return a;}));

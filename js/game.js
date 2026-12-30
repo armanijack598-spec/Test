@@ -1,6 +1,6 @@
 import {createProfile} from './systems/profile.js';
 import {createLobbyUI} from './systems/lobby.js';
-import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES } from "./config.js";
+import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
 import { createWorld } from "./systems/world.js";
 import { createCanvasTools } from "./systems/canvas.js";
@@ -35,7 +35,7 @@ const runtimeContext = {
   get ents(){return ents}, get P(){return P}, get zone(){return zone},
   get loot(){return loot}, get bushes(){return bushes}, get shots(){return shots},
   get fx(){return fx}, get feed(){return feed}, get time(){return time},
-  hitsWall, lineClear:world.lineClear, dropPoint:(e,p)=>p.x>=16&&p.y>=16&&p.x<=W-16&&p.y<=W-16&&!hitsWall(p.x,p.y,12)&&world.lineClear(e,p)?p:e, move, visibleToPlayer, canOpenVault, end: (...args)=>end(...args)
+  hitsWall, lineClear:world.lineClear, dropPoint:(e,p)=>p.x>=16&&p.y>=16&&p.x<=W-16&&p.y<=W-16&&!hitsWall(p.x,p.y,12)&&world.lineClear(e,p)?p:e, move, visibleToPlayer, canOpenVault, onDamage:recordVaultCombat, end: (...args)=>end(...args)
 };
 const combat = createCombatSystem(runtimeContext);
 const {HEAL,reload,fire,startHeal,swap,hurt,explode}=combat;
@@ -61,12 +61,12 @@ let chests=[],activeChest=null,openingChest=null,resupplyIndex=0,nextResupply=RE
 function addChests(spots){openingChest=null;activeChest=null;resupplyIndex=0;nextResupply=RESUPPLY_TIMES[0];chests=[];for(const p of spots){const c={...p,type:'chest',rare:!!p.rare,opened:false};chests.push(c);loot.push(c)}}
 
 function nearbyChest(e){if(e!==P)return null;let best=null,bd=96;for(const c of chests){if(c.opened)continue;const d=dist(e,c);if(d<bd&&world.lineClear(e,c)){bd=d;best=c}}return best}
-function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96||!world.lineClear(P,c)||!canOpenVault(P,c))return;openingChest={chest:c,t:0};}
+function openChest(c){if(!c||c.opened||openingChest||P.hp<=0||state!=='play'||!chests.includes(c)||dist(P,c)>=96||!world.lineClear(P,c)||!canOpenVault(P,c))return;openingChest={chest:c,t:0,damageSerial:P.damageSerial||0};P.vaultChannel=!!c.vault;}
 function finishChestOpen(c,e){
   if(!c||c.opened||e.hp<=0||!chests.includes(c)||!world.lineClear(e,c)||!canOpenVault(e,c))return;
   c.opened=true;const i=loot.indexOf(c);if(i>=0)loot.splice(i,1);
   const drops=[];
-  if(c.poi&&!c.vault){e.poiChests??={};e.poiChests[c.poi]=(e.poiChests[c.poi]||0)+1;}
+  if(c.poi&&!c.vault&&!c.rare&&!c.resupply){e.poiChests??={};e.poiChests[c.poi]=(e.poiChests[c.poi]||0)+1;}
   if(c.vault){
     drops.push({type:'gun',gun:gun(c.challenge.weapon),rarity:'exotic'});
     feed.unshift({s:GUNS[c.challenge.weapon].n+' unlocked at '+c.challenge.name,t:5});feed.length=Math.min(feed.length,4);
@@ -98,13 +98,22 @@ function finishChestOpen(c,e){
 function updateBotChest(e,dt){
   const c=e.goal?.chest;
   if(!c||c.opened||!canOpenVault(e,c)||e.urgent||e.target?.hp>0||dist(e,c)>64||!world.lineClear(e,c)||openingChest?.chest===c){
-    e.chestProgress=null;return;
+    e.chestProgress=null;e.vaultChannel=false;return;
   }
-  if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0};
+  if(e.chestProgress?.chest!==c)e.chestProgress={chest:c,t:0,damageSerial:e.damageSerial||0};
+  if(c.vault&&(e.damageSerial||0)!==e.chestProgress.damageSerial){e.chestProgress=null;e.vaultChannel=false;return;}
+  e.vaultChannel=!!c.vault;
   e.chestProgress.t+=dt;
-  if(e.chestProgress.t>=.72){e.chestProgress=null;finishChestOpen(c,e);}
+  if(e.chestProgress.t>=chestOpenSeconds(c)){e.chestProgress=null;e.vaultChannel=false;finishChestOpen(c,e);}
 }
-function updateChestOpening(dt){if(!openingChest)return;const c=openingChest.chest;if(P.hp<=0||state!=='play'||dist(P,c)>122||!world.lineClear(P,c)||!canOpenVault(P,c)){openingChest=null;return;}openingChest.t+=dt;if(openingChest.t>=.72){openingChest=null;finishChestOpen(c,P);playCue('chest');}}
+function updateChestOpening(dt){
+  if(!openingChest)return;
+  const c=openingChest.chest;
+  const cancel=()=>{openingChest=null;P.vaultChannel=false;};
+  if(P.hp<=0||state!=='play'||dist(P,c)>(c.vault?96:122)||!world.lineClear(P,c)||!canOpenVault(P,c)||(c.vault&&(P.damageSerial||0)!==openingChest.damageSerial)){cancel();return;}
+  openingChest.t+=dt;
+  if(openingChest.t>=chestOpenSeconds(c)){cancel();finishChestOpen(c,P);playCue('chest');}
+}
 
 // Six original POI-specific vaults. Conditions belong to each contestant and
 // reset every match; each terminal can be claimed only once.
@@ -135,22 +144,15 @@ function trackVaultProgress(dt){
     }
   }
 }
-function vaultStatus(e,c){
-  if(!c?.vault)return [];
-  const r=c.challenge,n=e?.poiChests?.[r.poi]||0,t=e?.poiTime?.[r.poi]||0;
-  const checks=[{label:'Local chests '+Math.min(n,r.chests)+'/'+r.chests,done:n>=r.chests}];
-  if(r.dwell)checks.push({label:'POI time '+Math.min(r.dwell,Math.floor(t))+'/'+r.dwell+'s',done:t>=r.dwell});
-  if(r.time)checks.push({label:'Match time '+Math.min(r.time,Math.floor(time))+'/'+r.time+'s',done:time>=r.time});
-  if(r.shield)checks.push({label:'Shield '+Math.min(r.shield,Math.floor(e?.armor||0))+'/'+r.shield,done:e?.armor>=r.shield});
-  return checks;
+function recordVaultCombat(by,target,amount,eliminated){
+  if(!by||by===target||amount<=0||!mapLayout)return;
+  const site=mapLayout.sites.find(d=>Math.hypot(by.x-d.cx,by.y-d.cy)<=d.radius&&Math.hypot(target.x-d.cx,target.y-d.cy)<=d.radius);
+  if(!site)return;
+  by.poiDamage??={};by.poiDamage[site.id]=(by.poiDamage[site.id]||0)+amount;
+  if(eliminated){by.poiKills??={};by.poiKills[site.id]=(by.poiKills[site.id]||0)+1;}
 }
-function canOpenVault(e,c){
-  if(!c?.vault)return true;
-  const r=c.challenge;
-  return (e?.poiChests?.[r.poi]||0)>=r.chests
-    &&(!r.dwell||(e?.poiTime?.[r.poi]||0)>=r.dwell)
-    &&(!r.time||time>=r.time)&&(!r.shield||e?.armor>=r.shield);
-}
+function vaultStatus(e,c){return c?.vault?vaultRequirements(c.challenge,e,time):[];}
+function canOpenVault(e,c){return !c?.vault||vaultStatus(e,c).every(r=>r.done);}
 // Scheduled shared resources appear inside the upcoming safe circle.
 function updateResupply(){
   if(nextResupply==null||time<nextResupply)return;

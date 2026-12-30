@@ -11,6 +11,20 @@ assert.equal(DISTRICTS.length,9);
 assert.equal(new Set(DISTRICTS.map(d=>d.name)).size,9);
 assert.equal(layout.sites.length,9);
 assert.ok(layout.roads.length>=24);assert.equal(layout.natural.length,4);
+assert.equal(layout.roadRoutes.length,12,'nine locations have twelve direct connectors');
+const connections=new Set();
+for(const route of layout.roadRoutes){
+  connections.add(route.from+'-'+route.to);
+  const a=DISTRICTS.find(d=>d.id===route.from),b=DISTRICTS.find(d=>d.id===route.to);
+  assert.deepEqual(route.points[0],{x:a.x*W,y:a.y*W});assert.deepEqual(route.points.at(-1),{x:b.x*W,y:b.y*W});
+  assert.equal(route.corners.length,2);
+  assert.ok(route.points.slice(1).some((p,i)=>Math.abs(p.x-route.points[i].x)>1&&Math.abs(p.y-route.points[i].y)>1),'connector should curve naturally');
+  assert.ok(route.points.every(p=>p.x>0&&p.x<W&&p.y>0&&p.y<W));
+  for(const p of route.points)assert.ok(layout.roads.some(r=>r.route===route.id&&p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h),'road exclusion covers actual centerline');
+}
+assert.equal(connections.size,12);
+assert.equal(layout.roads.filter(r=>r.kind==='corner').length,12*24);
+console.log('Road network passed: 12 continuous connectors and 24 curved corner pieces.');
 assert.ok(layout.props.length>=15);
 assert.ok(buildings.length>=35);
 for(const d of DISTRICTS){

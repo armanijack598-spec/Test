@@ -31,10 +31,10 @@ export const COSMETICS=Object.freeze([
  {id:'sunset',name:'Sunset',color:'#ee856b',source:'shop',cost:320},
  {id:'starlight',name:'Starlight',color:'#c9b8f0',source:'shop',cost:380},
 ]);
-export const TIERS=Object.freeze([150,350,650,1000,1450,2000,2650,3400,4250,5200,6250,7400,8650,10000,11450,13000,14700,16500].map((xp,i)=>({level:i+1,xp,cosmetic:COSMETICS.find(c=>c.tier===i+1).id})));
+export const TIERS=Object.freeze([150,350,650,1000,1450,2000,2650,3400,4250,5200,6250,7400,8650,10000,11450,13000,14700,16500].map((xp,i)=>({level:i+1,xp,cosmetic:COSMETICS.find(c=>c.tier===i+1).id,tokens:(i+1)%6===0?60:(i+1)%3===0?35:15})));
 const STORAGE_KEY='last-circle-profile-v1';
 const starters=COSMETICS.filter(c=>c.source==='starter').map(c=>c.id);
-const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null,eliminations:0,seconds:0,streak:0,bestStreak:0,history:[],receipts:[],settings:{autoPickupWeapons:false}});
+const newProfile=()=>({version:1,xp:0,tokens:0,owned:[...starters],equipped:'ember',matches:0,wins:0,top10:0,best:null,last:null,eliminations:0,seconds:0,streak:0,bestStreak:0,history:[],receipts:[],passClaims:[],settings:{autoPickupWeapons:false}});
 const num=v=>Number.isFinite(v)?Math.max(0,Math.floor(v)):0;
 export function createProfile(storage){
   let p=newProfile();
@@ -47,14 +47,14 @@ export function createProfile(storage){
       p.owned=[...new Set([...starters,...(Array.isArray(saved.owned)?saved.owned.filter(id=>COSMETICS.some(c=>c.id===id)):[])])];
       if(p.owned.includes(saved.equipped))p.equipped=saved.equipped;
       p.settings.autoPickupWeapons=saved.settings?.autoPickupWeapons===true;
+      p.passClaims=Array.isArray(saved.passClaims)?[...new Set(saved.passClaims.filter(n=>Number.isInteger(n)&&n>=1&&n<=TIERS.length&&p.xp>=TIERS[n-1].xp))]:[];
+      for(const n of p.passClaims){const id=TIERS[n-1].cosmetic;if(!p.owned.includes(id))p.owned.push(id);}
       p.receipts=Array.isArray(saved.receipts)?[...new Set(saved.receipts.filter(id=>typeof id==='string'&&id.length<=96))].slice(0,128):[];
       p.history=Array.isArray(saved.history)?saved.history.filter(r=>Number.isInteger(r.place)&&r.place>=1&&r.place<=30).slice(0,10).map(r=>({place:r.place,kills:num(r.kills),seconds:num(r.seconds),xp:num(r.xp),tokens:num(r.tokens)})):[];
 
     }
   }catch{}
-  function unlockTiers(){for(const t of TIERS)if(p.xp>=t.xp&&!p.owned.includes(t.cosmetic))p.owned.push(t.cosmetic);}
   function save(){try{storage?.setItem(STORAGE_KEY,JSON.stringify(p));}catch{}}
-  unlockTiers();
   function award({place,win,seconds=0,kills=0,matchId}){
     const validId=matchId===undefined||(typeof matchId==='string'&&matchId.length>0&&matchId.length<=96);
     if(!validId||!Number.isInteger(place)||place<1||place>30||typeof win!=='boolean'||win!==(place===1)||!Number.isFinite(seconds)||seconds<0||!Number.isSafeInteger(kills)||kills<0||kills>29||p.receipts.includes(matchId))return {xp:0,tokens:0};
@@ -65,10 +65,19 @@ export function createProfile(storage){
     p.best=p.best===null?place:Math.min(p.best,place);p.xp+=xp;p.tokens+=tokens;p.last={xp,tokens};
     p.eliminations+=num(kills);p.seconds+=num(seconds);p.streak=win?p.streak+1:0;p.bestStreak=Math.max(p.bestStreak,p.streak);
     p.history.unshift({place,kills:num(kills),seconds:num(seconds),xp,tokens});p.history=p.history.slice(0,10);
-    unlockTiers();save();return p.last;
+    save();return p.last;
   }
+  function claimTier(level){
+    const t=TIERS[level-1];
+    if(!Number.isInteger(level)||!t||p.xp<t.xp||p.passClaims.includes(level))return false;
+    p.passClaims.push(level);
+    if(!p.owned.includes(t.cosmetic))p.owned.push(t.cosmetic);
+    p.tokens+=t.tokens;
+    save();return true;
+  }
+  function claimAll(){let n=0;for(const t of TIERS)if(claimTier(t.level))n++;return n;}
   function equip(id){if(!p.owned.includes(id))return false;p.equipped=id;save();return true;}
   function redeem(id){const c=COSMETICS.find(c=>c.id===id);if(c?.source!=='shop'||p.owned.includes(id)||p.tokens<c.cost)return false;p.tokens-=c.cost;p.owned.push(id);save();return true;}
   function setSetting(key,value){if(key!=='autoPickupWeapons')return false;p.settings[key]=!!value;save();return true;}
-  return {setSetting,get data(){return p;},get equipped(){return COSMETICS.find(c=>c.id===p.equipped)||COSMETICS[0];},award,equip,redeem};
+  return {setSetting,get data(){return p;},get equipped(){return COSMETICS.find(c=>c.id===p.equipped)||COSMETICS[0];},award,equip,redeem,claimTier,claimAll};
 }

@@ -1,4 +1,4 @@
-import {AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES} from '../js/config.js';
+import {AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../js/config.js';
 import assert from 'node:assert/strict';
 
 const noop = () => {};
@@ -218,18 +218,44 @@ for(const e of game.ents.slice(1)){e.x=5400;e.y=5400;e.think=99;e.goal=null;e.ta
 game.P.x=frost.x;game.P.y=frost.y;
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(frost.opened,false,'locked vault rejects interaction');
-const local=game.loot.find(l=>l.type==='chest'&&l.poi==='works'&&!l.rare);
-game.P.x=local.x;game.P.y=local.y;window.__lc.openChest(local);
-for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.ok(local.opened);game.P.x=frost.x;game.P.y=frost.y;
+const localChests=game.loot.filter(l=>l.type==='chest'&&l.poi==='works'&&!l.rare).slice(0,frost.challenge.chests);
+for(const local of localChests){
+  game.P.x=local.x;game.P.y=local.y;window.__lc.openChest(local);
+  for(let i=0;i<50;i++)window.__lc.step(1/60);
+  assert.ok(local.opened);
+}
+game.P.x=frost.x;game.P.y=frost.y;game.P.armor=100;
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(frost.opened,false,'local chest alone does not satisfy shield condition');
-game.P.armor=50;window.__lc.openChest(frost);
+assert.equal(frost.opened,false,'chests and shield alone do not satisfy the time requirement');
+while(game.time<frost.challenge.time+.2)window.__lc.step(1/30);
+assert.ok(game.P.poiTime.works>=frost.challenge.dwell);
+game.P.armor=frost.challenge.shield-1;
+window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.equal(frost.opened,false,'shield remains a live requirement');
+game.P.armor=100;window.__lc.openChest(frost);
 for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.equal(frost.opened,false,'vault cannot use ordinary .72s chest channel');
+assert.equal(game.P.vaultChannel,true);
+// A hit interrupts the channel even if the armor requirement remains met.
+game.shots.push({x:game.P.x,y:game.P.y,vx:0,vy:0,life:1,dmg:1,own:game.ents[1]});
+window.__lc.step(1/60);window.__lc.step(1/60);
+assert.equal(game.P.vaultChannel,false);assert.equal(frost.opened,false);
+game.P.armor=100;window.__lc.openChest(frost);
+for(let i=0;i<Math.ceil(chestOpenSeconds(frost)*60)+2;i++)window.__lc.step(1/60);
 assert.ok(frost.opened);
+assert.equal(game.P.vaultChannel,false);
 const exotic=game.loot.find(l=>l.type==='gun'&&l.gun.k==='frostbite');
 assert.ok(exotic&&window.__lc.inventory.takeItem(game.P,exotic,true),'vault unlock grants its unique manual pickup');
 assert.ok(!game.loot.includes(frost),'vault consumed once');
+// Credit actual damage rather than displayed overkill; both contestants must
+// be in the same location for a local-combat objective.
+const localOpponent=game.ents[1];localOpponent.x=frost.x;localOpponent.y=frost.y;localOpponent.hp=10;localOpponent.armor=0;
+const prevLocalDamage=game.P.poiDamage?.works||0,prevLocalKills=game.P.poiKills?.works||0;
+game.shots.push({x:frost.x,y:frost.y,vx:0,vy:0,life:1,dmg:200,own:game.P});
+window.__lc.step(1/60);
+assert.equal(game.P.poiDamage.works,prevLocalDamage+10,'local damage credit caps at actual damage');
+assert.equal(game.P.poiKills.works,prevLocalKills+1,'local elimination credit');
+
 window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,6);
 assert.ok(!game.P.poiChests,'POI challenge progress resets');
 const baselineScale=game.scale;game.P.slots[1]={k:'sniper_rare',ammo:5};
@@ -329,3 +355,19 @@ for(const [width,height] of [[640,240],[568,280],[568,320],[640,360],[844,390],[
   assert.equal(window.__lc.s.mapOpen,false);
 }
 console.log('HUD rotation and independent map/reload touch targets passed at 10 screen sizes.');
+
+
+// Each exotic has distinct, independently enforced requirements.
+for(const r of VAULT_CHALLENGES){
+  const participant={poiChests:{[r.poi]:r.chests},poiTime:{[r.poi]:r.dwell},armor:r.shield,kills:r.kills,poiKills:{[r.poi]:r.localKills},poiDamage:{[r.poi]:r.localDamage},ammoReserve:r.ammo?{[r.ammo.id]:r.ammo.amount}:{}};
+  assert.ok(vaultRequirements(r,participant,r.time).every(c=>c.done),r.weapon+' should unlock at exact goal');
+  assert.ok(vaultRequirements(r,participant,r.time-1).some(c=>!c.done),r.weapon+' cannot unlock before time gate');
+  const missing={...participant,poiChests:{[r.poi]:r.chests-1}};
+  assert.ok(vaultRequirements(r,missing,r.time).some(c=>!c.done),r.weapon+' requires local chests');
+  for(const [field,goal] of [['armor',r.shield],['kills',r.kills],['poiKills',r.localKills],['poiDamage',r.localDamage],['ammoReserve',r.ammo?.amount]]){
+    if(!goal)continue;
+    const value=field==='ammoReserve'?{[r.ammo.id]:goal-1}:field.startsWith('poi')?{[r.poi]:goal-1}:goal-1;
+    assert.ok(vaultRequirements(r,{...participant,[field]:value},r.time).some(c=>!c.done),r.weapon+' requires '+field);
+  }
+}
+console.log('All six exotic vault conditions passed at boundary values.');

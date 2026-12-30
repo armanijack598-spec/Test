@@ -53,10 +53,29 @@ export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7
 
 
 export const VAULT_CHALLENGES=[
- {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',chests:2,time:45},
- {poi:'works',weapon:'frostbite',name:'Rainwater Works',chests:1,shield:50},
- {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',chests:1,dwell:20},
- {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',chests:2,dwell:10},
- {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',chests:1,time:65,shield:25},
- {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',chests:2,dwell:16}
+ {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',chests:3,time:65,dwell:25,kills:1},
+ {poi:'works',weapon:'frostbite',name:'Rainwater Works',chests:2,time:55,dwell:30,shield:75},
+ {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',chests:2,time:60,dwell:35,localKills:1},
+ {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',chests:3,time:75,dwell:25,ammo:{id:'precision',amount:10}},
+ {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',chests:2,time:70,dwell:30,kills:2,shield:50},
+ {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',chests:3,time:60,dwell:40,localDamage:90}
 ];
+// Shared by the lobby briefing, HUD, bots and final unlock decision.
+export function vaultRequirements(r,e={},time=0){
+ const checks=[];
+ const add=(name,value,goal,suffix='')=>{
+   if(!goal)return;
+   const current=Math.max(0,Math.floor((value||0)+1e-8));
+   checks.push({label:name+' '+Math.min(current,goal)+'/'+goal+suffix,name,goal,suffix,done:current>=goal});
+ };
+ add('Local chests',e.poiChests?.[r.poi],r.chests);
+ add('POI time',e.poiTime?.[r.poi],r.dwell,'s');
+ add('Match time',time,r.time,'s');
+ add('Shield',e.armor,r.shield);
+ add('Eliminations',e.kills,r.kills);
+ add('Local eliminations',e.poiKills?.[r.poi],r.localKills);
+ add('Local damage',e.poiDamage?.[r.poi],r.localDamage);
+ if(r.ammo)add(AMMO_TYPES[r.ammo.id].label+' reserve',e.ammoReserve?.[r.ammo.id],r.ammo.amount);
+ return checks;
+}
+export const chestOpenSeconds=c=>c?.vault?2.5:.72;

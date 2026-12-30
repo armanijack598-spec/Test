@@ -103,3 +103,7 @@ The second configuration had a 50% cache claim rate. Placement now prefers valid
 ## Typed ammo and POI exotic progression
 
 With seven independent ammo families and six shared conditional vaults, the first eight-seed AI-only run completed 8/8 matches, averaging 230.6 seconds with 9/16 resupply caches claimed. This is similar to the preceding 230.9-second sample, but changed loot placement changes random sequences. The next evaluation also records exotic vault claims, exotic holders, and contestants with no usable ammo at the checkpoints. Human playtesting remains necessary before changing the exotic requirements or ammo quantities.
+
+### Curved roads and stricter vault progression
+
+The initial five-seed test with the new conditions completed all matches, but bots opened zero vaults. Bots now prioritize nearby, safe vault prerequisites and seek eligible terminals without skipping any check. The follow-up eight-seed sample completed 8/8 matches (average 218.0 seconds), opened 14/16 resupply caches and 7/48 exotic vaults. No exotics were held at the 30- or 60-second checkpoints; six of eight matches had at least one vault unlocked by game end. This is a small AI-only sample, not a guarantee of human difficulty.

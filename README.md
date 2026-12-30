@@ -4,7 +4,7 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 ## Island and match flow
 
-- Nine handcrafted POIs: Copper Grove, Rainwater Works, Slate Yards, Glasshouse Gardens, Willow Crossing, Sunspill Station, Sunset Basin, Driftstone Quarry, and Northstar Relay. Each has distinct floor styles, landmarks, layouts, and chest budgets. A connected road network, 41 accessible rooms and open countryside link the locations.
+- Nine handcrafted POIs: Copper Grove, Rainwater Works, Slate Yards, Glasshouse Gardens, Willow Crossing, Sunspill Station, Sunset Basin, Driftstone Quarry, and Northstar Relay. Each has distinct floor styles, landmarks, layouts, and chest budgets. Twelve continuous road connectors with 24 curved corner pieces, 41 accessible rooms and open countryside link the locations.
 - Choose any of the nine landing locations or random deployment. Tap the minimap or press M for a full, labeled island map with storm circles; Escape closes it. Loot locations vary each round, with 78 standard chests (62 at POIs, 16 elsewhere), one rotating rare chest, 80 floor weapons, 49 typed ammo packs, and six one-time exotic vaults.
 - Bots can open nearby unopened chests using a timed interaction. Large rooms now contain solid themed furniture, with the central paths and all four entrances preserved.
 - Shared resupply caches arrive at 35 and 105 seconds if the match is still active and a valid safe spot is available. Their cyan map markers disappear after opening. Both players and bots can open them to collect medical, shield and reserve ammo supplies.
@@ -21,21 +21,21 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 ## Lobby and cosmetics
 - Full Play, Locker, 18-tier Battle Pass, 10-offer Shop and Career screens; local profile storage tracks fixed XP/token rewards, outfit collection, recent matches, milestones, and pickup settings.
-- The reward track and cosmetic shop are free gameplay progression only. Unlocks change colors, not game stats, with no paid purchases or random rewards.
+- The scrollable reward track has 18 individually claimable outfit and fixed-token rewards, with claim-all, earned/locked/claimed indicators, and persistent claims. Previously unlocked outfits are retained. The reward track and cosmetic shop use free gameplay progression only; no paid track, random rewards or gameplay-stat bonuses.
 - Select a hotbar item with a tap, then use the separate USE button for a consumable (U on keyboard). Inventory drag works with touch, mouse or stylus and supports move-to-slot as a fallback.
 
 ## POI exotic vaults
 
 | Location | Exotic | Requirements |
 |---|---|---|
-| Sunspill Station | Solar Cannon | 2 local chests; match time 45s |
-| Rainwater Works | Frostbite | 1 local chest; 50 shield |
-| Driftstone Quarry | Void Reaper | 1 local chest; 20s in POI |
-| Northstar Relay | Thunderstrike | 2 local chests; 10s in POI |
-| Sunset Basin | Dragon's Breath | 1 local chest; 65s match time; 25 shield |
-| Glasshouse Gardens | Exotic Arc Caster | 2 local chests; 16s in POI |
+| Sunspill Station | Solar Cannon | 3 local chests; 65s match; 25s in POI; 1 elimination |
+| Rainwater Works | Frostbite | 2 local chests; 55s match; 30s in POI; 75 shield |
+| Driftstone Quarry | Void Reaper | 2 local chests; 60s match; 35s in POI; 1 local elimination |
+| Northstar Relay | Thunderstrike | 3 local chests; 75s match; 25s in POI; 10 precision reserve |
+| Sunset Basin | Dragon's Breath | 2 local chests; 70s match; 30s in POI; 2 eliminations; 50 shield |
+| Glasshouse Gardens | Exotic Arc Caster | 3 local chests; 60s match; 40s in POI; 90 local damage |
 
-Progress is individual, and player and bot contestants use the same unlock checks. Markers are violet on the map. A developer spawn menu remains available for explicit testing.
+Progress is individual; both contestants must be inside the same POI for local combat credit. Only standard local chests count. Players and bots must complete a 2.5-second uninterrupted unlock, cannot fire during it, and lose progress if damaged, out of range, behind cover, or no longer meeting a requirement. A vault can only be opened once per match. Markers are violet on the map. The developer spawn menu remains available in practice mode without progression.
 
 ## Art pipeline
 - All 36 original PNG sprites are restored exactly; original character rendering and procedural ground/floor visuals are restored.
