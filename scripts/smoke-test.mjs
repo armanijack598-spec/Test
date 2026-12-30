@@ -1,3 +1,4 @@
+import {islandContains,projectToIsland} from '../js/systems/island.js';
 import {W,N,AMMO_TYPES,AMMO_IDS,GUNS,ammoTypeOf,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds} from '../js/config.js';
 import assert from 'node:assert/strict';
 import {MAP_BUDGET} from '../js/systems/match.js';
@@ -56,7 +57,7 @@ window.__lc.start();
 const chest = game.loot.find(item => item.type === 'chest' && !item.rare);
 assert.ok(chest, 'standard chest should spawn');
 game.P.x = chest.x; game.P.y = chest.y;
-for(const e of game.ents.slice(1)){e.x=chest.x<W/2?W-200:200;e.y=chest.y<W/2?W-200:200;e.think=99;e.goal=null;e.target=null;}
+for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(chest.x<W/2?W-200:200,chest.y<W/2?W-200:200,W,60));e.think=99;e.goal=null;e.target=null;}
 globalEvents.get('keydown')({ code: 'KeyF', ctrlKey: false, metaKey: false, preventDefault: noop });
 assert.equal(chest.opened, false, 'chest should require a short opening interaction');
 for (let i = 0; i < 50; i++) window.__lc.step(1 / 60);
@@ -124,6 +125,8 @@ const mapButton=window.__lc.buttons.find(b=>b.id==='map');assert.ok(mapButton,'m
 assert.equal(window.__lc.s.mapOpen,true);assert.doesNotThrow(()=>window.__lc.draw());
 assert.deepEqual(window.__lc.buttons.map(b=>b.id),['mapClose','mapPin'],'only map controls usable while map is open');
 const pin=window.__lc.buttons.find(b=>b.id==='mapPin');
+const seaTap={clientX:pin.x+pin.w*.02,clientY:pin.y+pin.h*.02,pointerType:'touch',pointerId:10,preventDefault:noop};
+canvasEvents.get('pointerdown')(seaTap);assert.equal(window.__lc.s.waypoint,null,'sea cannot be marked as a destination');
 const mapTap={clientX:pin.x+pin.w*.75,clientY:pin.y+pin.h*.25,pointerType:'touch',pointerId:9,preventDefault:noop};
 canvasEvents.get('pointerdown')(mapTap);
 assert.ok(Math.abs(window.__lc.s.waypoint.x-W*.75)<.01);
@@ -141,6 +144,15 @@ globalEvents.get('keydown')({code:'Escape',ctrlKey:false,metaKey:false,preventDe
 assert.ok(window.__lc.s.waypoint,'waypoint persists after closing the map');
 window.__lc.start();assert.equal(window.__lc.s.waypoint,null,'waypoints reset each match');
 console.log('Minimap, waypoint placement/clearing, input guard and keyboard close passed.');
+// Approach the shoreline at many angles; movement must never cross into water.
+for(let i=0;i<12;i++){
+ const a=i*Math.PI/6,p=projectToIsland(W/2+W*Math.cos(a),W/2+W*Math.sin(a),W,22);
+ const e={...p,r:16};
+ for(let j=0;j<25;j++)game.move(e,12*Math.cos(a),12*Math.sin(a));
+ assert.ok(islandContains(e.x,e.y,W,e.r),'movement crossed coastline');
+}
+console.log('Shoreline collision passed at 12 approach angles.');
+
 
 
 // Spectating follows living contestants, continues the match, and returns to results.
@@ -180,7 +192,7 @@ for(const rare of [false,true]){
   assert.ok(opened,rare?'rare chest must spawn':'standard chest must spawn');
   game.P.x=opened.x;game.P.y=opened.y;
   for(const e of game.ents.slice(1)){
-    e.x=opened.x<W/2?W-200:200;e.y=opened.y<W/2?W-200:200;
+    Object.assign(e,projectToIsland(opened.x<W/2?W-200:200,opened.y<W/2?W-200:200,W,60));
     e.think=99;e.goal=null;e.target=null;
   }
   const beforeAmmo={...game.P.ammoReserve}, beforeSupplies=inventorySupplies();
@@ -215,7 +227,7 @@ assert.equal(vaults.length,VAULT_CHALLENGES.length);assert.equal(new Set(vaults.
 assert.deepEqual(vaults.map(l=>l.challenge.weapon).sort(),VAULT_CHALLENGES.map(l=>l.weapon).sort());
 assert.ok(vaults.every(l=>GUNS[l.challenge.weapon].exotic));
 const frost=vaults.find(l=>l.poi==='works');
-for(const e of game.ents.slice(1)){e.x=W-200;e.y=W-200;e.think=999;e.goal=null;e.target=null;}
+for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(W-200,W-200,W,60));e.think=999;e.goal=null;e.target=null;}
 game.P.x=frost.x;game.P.y=frost.y;
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(frost.opened,false,'locked vault rejects interaction');

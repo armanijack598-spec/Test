@@ -3,6 +3,7 @@ import {createProfile} from './systems/profile.js';
 import {createLobbyUI} from './systems/lobby.js';
 import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds } from "./config.js";
 import { rnd, clamp, dist } from "./math.js";
+import {islandContains,projectToIsland,islandSegmentClear} from "./systems/island.js";
 import { createWorld } from "./systems/world.js";
 import { createCanvasTools } from "./systems/canvas.js";
 import { createLootTools, rollSupply } from "./systems/loot.js";
@@ -27,7 +28,7 @@ const cv=document.getElementById('c'),g=cv.getContext('2d'),card=document.getEle
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W_=cv.clientWidth;H_=cv.clientHeight;cv.width=W_*dpr;cv.height=H_*dpr;scale=clamp(Math.min(W_,H_)/560,.62,1.2)}
 addEventListener('resize',resize);resize();
 
-const world=createWorld(W);
+const world=createWorld(W,{island:true});
 let currentMode=modeFor("solo");
 let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false, waypoint=null;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
@@ -42,7 +43,7 @@ const runtimeContext = {
 const combat = createCombatSystem(runtimeContext);
 const {HEAL,reload,fire,startHeal,swap,hurt,explode,impact}=combat;
 const botContext=Object.create(runtimeContext);
-Object.assign(botContext,{fire,reload,startHeal});
+Object.assign(botContext,{fire,reload,startHeal,landGoal:p=>projectToIsland(p.x,p.y,W,60),landRoute:(a,b)=>islandSegmentClear(a,b,W,18)});
 const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
@@ -209,7 +210,7 @@ function playCue(kind){
 ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
 function toggleMap(force){mapOpen=typeof force==='boolean'?force:!mapOpen;for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;input.lock=null;}
-function setWaypoint(p){waypoint=p?{x:clamp(p.x,0,W),y:clamp(p.y,0,W)}:null;}
+function setWaypoint(p){if(!p){waypoint=null;return;}if(islandContains(p.x,p.y,W,16))waypoint={x:p.x,y:p.y};}
 function newGame(deployment = ui('deployment')?.value || 'random',modeId=ui('game-mode')?.value||'solo'){currentMode=modeFor(modeId);evaluationMode=false;practiceMode=ui("practice-mode")?.checked===true;matchId=globalThis.crypto?.randomUUID?.()??(Date.now()+"-"+(++matchSerial));mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color,modeId,profile.loadout);addVaults();playCue('deploy');}
 function showLobbyPanel(){
   card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
@@ -250,7 +251,7 @@ function showLobby(){
 ui('lobby')?.addEventListener('click', showLobby);
 
 const ZR=ZONE_RADII;
-const {updateZone}=createZoneSystem({W,rnd, clearCenter:(p)=>!hitsWall(p.x,p.y,35), get zone(){return zone}});
+const {updateZone}=createZoneSystem({W,rnd, clearCenter:(p)=>islandContains(p.x,p.y,W,Math.min(360,Math.max(100,p.r||100)))&&!hitsWall(p.x,p.y,35), get zone(){return zone}});
 
 export function move(e,dx,dy){
  const speed=(e.boost>0?1.2:1)*(e.chill > 0 ? .75 : 1);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {GUNS,AMMO_TYPES,AMMO_IDS,ammoTypeOf,ammoDrop} from '../js/config.js';
+import {islandContains,projectToIsland} from '../js/systems/island.js';
+import {W,GUNS,AMMO_TYPES,AMMO_IDS,ammoTypeOf,ammoDrop} from '../js/config.js';
 import {createInventorySystem,makeLoadout,selectSlot,rearrange,dropSlot,dropAmmo,addAmmo,spendAmmo,SUPPLY_INFO} from '../js/systems/inventory.js';
 import {createCombatSystem} from '../js/systems/combat.js';
 import {createSimulationSystem} from '../js/systems/simulation.js';
@@ -44,12 +45,12 @@ ctx.shots.push({x:p.x,y:p.y,vx:9000,vy:0,life:1,dmg:20,own:p},{x:rival.x,y:rival
 sim.update(1/30);
 assert.deepEqual(result,[false,1,true],'simultaneous eliminations are a draw');
 assert.equal(p.hp,0);assert.equal(rival.hp,0);
-const zone={x:500,y:500,r:10500,phase:0,t:60};
-const storm=createZoneSystem({W:14000,rnd:(a,b)=>(a+b)/2,zone,clearCenter:q=>q.x>=200&&q.y>=200});
+const zone={x:500,y:500,r:W*.75,phase:0,t:60};
+const storm=createZoneSystem({W,rnd:(a,b)=>(a+b)/2,zone,clearCenter:q=>q.x>=200&&q.y>=200});
 storm.updateZone(1/60);assert.ok(zone.to&&dist(zone,zone.to)+zone.to.r<=zone.r);
 for(const steady of [false,true])for(const blitz of [false,true]){
- const z={x:7000,y:7000,r:10500,phase:0,t:90,steady,blitz,shrinking:false};
- const sys=createZoneSystem({W:14000,rnd:(a,b)=>(a+b)/2,zone:z});
+ const z={x:W/2,y:W/2,r:W*.75,phase:0,t:90,steady,blitz,shrinking:false};
+ const sys=createZoneSystem({W,rnd:(a,b)=>(a+b)/2,zone:z});
  for(let t=0;t<1000&&z.phase<ZONE_RADII.length;t++){
    const prior=z.r;sys.updateZone(1);assert.ok(z.r<=prior+1e-6,'storm cannot expand');
    if(z.to)assert.ok(dist(z,z.to)+z.to.r<=z.r+1e-6,'next circle must remain nested');
@@ -58,6 +59,22 @@ for(const steady of [false,true])for(const blitz of [false,true]){
  assert.equal(z.r,80);
 }
 
+
+// Coastal Juggernaut and island-wide storms must retain a land center and
+// end with the entire final circle on land, even when a match starts at a cape.
+for(let i=0;i<16;i++){
+ const a=i*Math.PI/8,coastal=projectToIsland(W/2+W*Math.cos(a),W/2+W*Math.sin(a),W,35);
+ let seed=i+1;
+ const rnd=(lo,hi)=>{seed=seed*48271%2147483647;return lo+(hi-lo)*seed/2147483647;};
+ const boss=i%2===0,z={...(boss?coastal:{x:W/2,y:W/2}),r:boss?3200:W*.75,radii:boss?[2100,1450,900,520,260,80]:null,phase:0,t:10,steady:true,shrinking:false};
+ const sys=createZoneSystem({W,zone:z,rnd,clearCenter:p=>islandContains(p.x,p.y,W,Math.min(360,Math.max(100,p.r||100)))});
+ for(let t=0;t<1000&&z.phase<ZONE_RADII.length;t++){
+   sys.updateZone(1);
+   if(z.to)assert.ok(islandContains(z.to.x,z.to.y,W,Math.min(360,Math.max(100,z.to.r))),'storm target offshore');
+ }
+ assert.equal(z.phase,ZONE_RADII.length);assert.ok(islandContains(z.x,z.y,W,z.r),'final circle wholly on land');
+}
+console.log('Island-wide and coastal storm routing passed for 16 seeded schedules.');
 
 // Bounded seeded gameplay-state checks. Only isolated fixtures, no browser
 // sessions, network requests, saved profiles, or generated executable code.

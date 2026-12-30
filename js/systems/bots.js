@@ -84,6 +84,18 @@ export function createBotSystem(ctx) {
         const i=e.slots.findIndex(s=>s?.k&&(s.ammo>0||reserveFor(e,s)>0));if(i>=0)selectSlot(e,i);
       }
       botThink(e);
+      // Non-swimming contestants choose a land destination and route around
+      // coves. Keep the original loot goal so the chest interaction still works.
+      if(e.goal&&ctx.landGoal){
+        if(!e.goal.chest){
+          const q=ctx.landGoal(e.goal);
+          // A projected storm goal could fall outside the target circle: use
+          // its guaranteed on-land center instead.
+          const safe=ctx.zone.to||ctx.zone;
+          e.goal=e.urgent&&ctx.dist(q,safe)>safe.r*.8?{x:safe.x,y:safe.y}:{...e.goal,...q};
+        }
+        e.landDetour=ctx.landRoute?.(e,e.goal)===false?{x:ctx.W/2,y:ctx.W/2}:null;
+      }else e.landDetour=null;
     }
     const w=activeGun(e),spec=w&&ctx.GUNS[w.k];
     let ang = null, sp = 165;
@@ -100,7 +112,8 @@ export function createBotSystem(ctx) {
     } else {
       if (e.hp < 75 && supplyCount(e,"med") && !e.urgent) ctx.startHeal(e);
       if(w&&w.ammo<spec.mag)ctx.reload(e);
-      if (e.goal && ctx.dist(e, e.goal) > 10) { ang = Math.atan2(e.goal.y - e.y, e.goal.x - e.x); e.a = ang; }
+      const goal=e.landDetour||e.goal;
+      if (goal && ctx.dist(e, goal) > 10) { ang = Math.atan2(goal.y - e.y, goal.x - e.x); e.a = ang; }
       if (t && t.hp > 0) { e.a = Math.atan2(t.y - e.y, t.x - e.x); if ((t!==ctx.P||ctx.visibleToPlayer?.(e)!==false)&&Math.random() < e.skill * .5) ctx.fire(e); }
     }
     if (ang !== null) {

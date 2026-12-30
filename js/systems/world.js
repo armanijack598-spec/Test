@@ -1,12 +1,14 @@
 import { rnd, clamp } from "../math.js";
+import {islandContains} from "./island.js";
 
-export function createWorld(size) {
+export function createWorld(size,{island=false}={}) {
   const CELL=200;
   let walls=[];
   let grid=new Map();
   function reset(){ walls.length=0; grid.clear(); }
   function addWall(w){walls.push(w);for(let i=Math.floor(w.x/CELL);i<=Math.floor((w.x+w.w)/CELL);i++)for(let j=Math.floor(w.y/CELL);j<=Math.floor((w.y+w.h)/CELL);j++){const k=`${i},${j}`;grid.has(k)?grid.get(k).push(w):grid.set(k,[w])}}
-  function hitsWall(x,y,r){for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((y-r)/CELL);j<=Math.floor((y+r)/CELL);j++){const c=grid.get(`${i},${j}`);if(c)for(const w of c){const dx=x-clamp(x,w.x,w.x+w.w),dy=y-clamp(y,w.y,w.y+w.h);if(dx*dx+dy*dy<r*r)return true}}return false}
+  function isLand(x,y,r=0){return !island||islandContains(x,y,size,r);}
+  function hitsWall(x,y,r){if(!isLand(x,y,r))return true;for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((y-r)/CELL);j<=Math.floor((y+r)/CELL);j++){const c=grid.get(`${i},${j}`);if(c)for(const w of c){const dx=x-clamp(x,w.x,w.x+w.w),dy=y-clamp(y,w.y,w.y+w.h);if(dx*dx+dy*dy<r*r)return true}}return false}
   // Earliest intersection of a segment with indexed solid cover. Padding is
   // conservative for projectiles; touches at an endpoint count as blocked.
   function traceWall(x,y,tx,ty,pad=0){
@@ -39,5 +41,5 @@ export function createWorld(size) {
     }
     return freeSpot();
   }
-  return {get walls(){return walls;}, reset, addWall, hitsWall, traceWall, lineClear, freeSpot, freeSpotNear};
+  return {get walls(){return walls;}, reset, addWall, isLand, hitsWall, traceWall, lineClear, freeSpot, freeSpotNear};
 }

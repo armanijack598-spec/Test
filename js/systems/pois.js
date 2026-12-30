@@ -1,3 +1,4 @@
+import {COAST,islandContains,islandPosition} from "./island.js";
 // Original fixed landmark plans; only loot and outlying scenery vary each match.
 // Coordinates are relative to each POI center in world-space units.
 const original=[
@@ -52,7 +53,7 @@ const grid=[
 const palettes={harbor:['#568c93','#9bbfc2'],research:['#7389a2','#bdced8'],lodge:['#748b77','#a6b995'],farm:['#9b9e61','#c4cb8b'],industry:['#927b6d','#c3a58d'],ruins:['#a38a76','#c4ad8e']};
 const regions=['Frostlands','Pine Country','Greenheart','River Country','Copper Highlands','Sunbelt'];
 const byId=new Map([...original,...additions.map(([id,name,theme,chests,desc])=>({id,name,short:name.split(' ')[0],theme,chests,desc,radius:710,color:palettes[theme][0],ground:palettes[theme][1]}))].map(d=>[d.id,d]));
-export const DISTRICTS=Object.freeze(grid.map((id,i)=>({...byId.get(id),region:regions[Math.floor(i/MAP_GRID)],x:.085+(i%MAP_GRID)*.166+Math.sin(i*2.14)*.006,y:.085+Math.floor(i/MAP_GRID)*.166+Math.cos(i*1.83)*.006})));
+export const DISTRICTS=Object.freeze(grid.map((id,i)=>({...byId.get(id),region:regions[Math.floor(i/MAP_GRID)],...islandPosition(.085+(i%MAP_GRID)*.166+Math.sin(i*2.14)*.006,.085+Math.floor(i/MAP_GRID)*.166+Math.cos(i*1.83)*.006)})));
 export function districtAt(x,y,size,margin=0){
   return DISTRICTS.find(d=>Math.hypot(x-d.x*size,y-d.y*size)<=d.radius+margin)||null;
 }
@@ -109,7 +110,7 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
     const x=fx*W,y=fy*W;natural.push({x,y,rx,ry,kind});
     for(let i=0;i<14;i++){
       const a=i*2.39996,r=.19+.72*Math.sqrt((i+1)/14),px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
-      if(roads.some(r=>px+42>r.x&&px-42<r.x+r.w&&py+42>r.y&&py-42<r.y+r.h))continue;
+      if(!islandContains(px,py,W,55)||roads.some(r=>px+42>r.x&&px-42<r.x+r.w&&py+42>r.y&&py-42<r.y+r.h))continue;
       if(kind==='ridge'&&i%3===0)addWall({x:px-35,y:py-27,w:70,h:54,kind:'stone',col:'#978e7d'});
       else bushes.push({x:px,y:py,r:28+i%4*4});
     }
@@ -235,5 +236,5 @@ export function buildPOILayout({W,addWall,buildings,bushes}){
         deco(0,0,250,210,'quarry','#c3a78b');loot(-550,0);loot(550,0);break;
     }
   }
-  return {sites,roads,roadRoutes,props,lootAnchors,spawnAnchors,natural,biomes};
+  return {sites,roads,roadRoutes,props,lootAnchors,spawnAnchors,natural,biomes,coast:COAST,size:W};
 }

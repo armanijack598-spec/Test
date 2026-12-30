@@ -1,3 +1,4 @@
+import {COAST,islandContains} from "./island.js";
 import {drawBack,drawTrail,drawWrap} from "./cosmetic-art.js";
 import {allied,remainingTeams} from "./modes.js";
 import {AMMO_TYPES,ammoTypeOf,chestOpenSeconds} from '../config.js';
@@ -33,7 +34,7 @@ export function buildGroundDecor(layout,{buildings=[],walls=[],bushes=[]}={}){
       const x=cx+Math.cos(angle)*rx*d,y=cy+Math.sin(angle)*ry*d;
       const r=11+rand()*8,variant=Math.floor(rand()*3),rotation=rand()*Math.PI*2;
       if(n?.kind==='grassbank'&&overlapsPond(x,y,r+10,n))continue;
-      if(!clear(x,y,r))continue;
+      if(!islandContains(x,y,layout.size,r)||!clear(x,y,r))continue;
       decor.push({x,y,r,kind,variant,rotation,region});added++;
     }
   }
@@ -156,6 +157,42 @@ export function createRenderer(ctx) {
   const circ=ctx.circ, rect=ctx.rect, text=ctx.text;
   // Bake the grass once. A separate seed keeps decoration out of match RNG.
   let meadow;
+  function coastPath(g,ox,oy,size){
+    g.beginPath();
+    for(let i=0;i<COAST.length;i++){const p=COAST[i],x=ox+p.x*size,y=oy+p.y*size;if(!i)g.moveTo(x,y);else g.lineTo(x,y);}
+    g.closePath();
+  }
+  // The visible beach and shallow shelf follow the collision polygon exactly.
+  function islandWater(g,ox,oy,size){
+    const k=size/ctx.W;
+    g.fillStyle='#337d98';g.fillRect(ox,oy,size,size);
+    g.save();g.lineJoin='round';g.lineCap='round';
+    coastPath(g,ox,oy,size);
+    g.strokeStyle='#4696aa';g.lineWidth=780*k;g.stroke();
+    g.strokeStyle='#65b2b9';g.lineWidth=400*k;g.stroke();
+    g.strokeStyle='#a2d8ce';g.lineWidth=165*k;g.stroke();
+    g.strokeStyle='#c5e7db';g.lineWidth=12*k;g.setLineDash([110*k,92*k]);g.stroke();
+    g.restore();g.save();coastPath(g,ox,oy,size);g.clip();
+  }
+  function islandBeach(g,ox,oy,size){
+    const k=size/ctx.W;
+    g.save();g.lineJoin='round';coastPath(g,ox,oy,size);
+    g.strokeStyle='#d4b77c';g.lineWidth=310*k;g.stroke();
+    g.strokeStyle='#f0d6a0';g.lineWidth=235*k;g.stroke();
+    g.strokeStyle='#cce7d9';g.lineWidth=28*k;g.stroke();
+    if(size===ctx.W){
+      const cam=ctx.cam,reach=Math.hypot(ctx.W_/2/ctx.zoom,ctx.H_/2/ctx.zoom)+230;
+      g.fillStyle='#bba07166';
+      for(let i=0;i<COAST.length;i+=2){
+        const p=COAST[i],dx=p.x-.5,dy=p.y-.5,r=Math.hypot(dx,dy);
+        const inset=38+(i*31%90),x=(p.x-dx/r*inset/size)*size,y=(p.y-dy/r*inset/size)*size;
+        if(Math.abs(x-cam.x)>reach||Math.abs(y-cam.y)>reach)continue;
+        g.fillRect(x,y,3+i%4,2+i%3);
+        g.fillRect(x+9,y-6,2,2);
+      }
+    }
+    g.restore();
+  }
   function terrain(g,size){
     if(meadow===undefined){
       meadow=null;
@@ -468,22 +505,24 @@ export function createRenderer(ctx) {
 function draw(){
  const {g,dpr,W_,H_,P,cam,scale,time,state,ents,loot,shots,fx,feed,zone,bushes,walls,lock,sticks,autoAim,GUNS,ZR,HEAL,W,TAU,dist,hidden,toggleAim,nearbyChest,nearGun,openChest,takeGun,startHeal,reload,swap}=ctx;
  let zoom=ctx.zoom;
- g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#1d4a5c';g.fillRect(0,0,W_,H_);
+ g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#337d98';g.fillRect(0,0,W_,H_);
  const viewer=ctx.viewer||P;
  if(viewer.hp>0){cam.x=viewer.x;cam.y=viewer.y}
  const want=scale*(ctx.GUNS[activeGun(viewer)?.k]?.scope||1);zoom+=(want-zoom)*.12;ctx.zoom=zoom;
  const vw=W_/2/zoom+80,vh=H_/2/zoom+80,seen=(x,y,m=0)=>Math.abs(x-cam.x)<vw+m&&Math.abs(y-cam.y)<vh+m;
  g.save();g.translate(W_/2,H_/2);g.scale(zoom,zoom);g.translate(-cam.x,-cam.y);
- terrain(g,W);
+ const nearCoast=!islandContains(cam.x,cam.y,W,Math.hypot(vw,vh)+220);
+ if(nearCoast)islandWater(g,0,0,W);terrain(g,W);
  const layout=ctx.mapLayout;
  if(layout){
-  biomeGround(g,layout);
+  biomeGround(g,layout);if(nearCoast)islandBeach(g,0,0,W);
   for(const n of layout.natural||[])if(seen(n.x,n.y,Math.max(n.rx,n.ry)))naturalGround(n);
   for(const d of layout.sites)if(seen(d.cx,d.cy,920))siteGround(d);
   streets(layout.roadRoutes,cam.x-vw,cam.x+vw,cam.y-vh,cam.y+vh);
   for(const p of layout.props)if(seen(p.x+p.w/2,p.y+p.h/2,Math.max(p.w,p.h)/2))groundProp(p);
   vegetation(layout,seen);
  }
+ if(nearCoast)g.restore();
  for(const b of ctx.buildings){if(seen(b.x+b.w/2,b.y+b.h/2,Math.max(b.w,b.h)/2))roomFloor(b);}
  for(const d of ctx.DISTRICTS){
    const x=d.x*W,y=d.y*W;
@@ -526,9 +565,9 @@ function draw(){
 let mapCacheLayout=null;const mapCache=new Map();
 function mapBase(g,mx,my,m,full,layout){
  const k=m/ctx.W;
- g.fillStyle='#86b957';g.fillRect(mx,my,m,m);
- if(!layout)return;
- biomeGround(g,layout,mx,my,k);
+ islandWater(g,mx,my,m);g.fillStyle='#86b957';g.fillRect(mx,my,m,m);
+ if(!layout){islandBeach(g,mx,my,m);g.restore();return;}
+ biomeGround(g,layout,mx,my,k);islandBeach(g,mx,my,m);
  for(const n of layout.natural||[]){g.fillStyle=n.kind==='ridge'?'#a6977a':n.kind==='woodland'?'#547d50':'#88a46a';g.beginPath();g.ellipse(mx+n.x*k,my+n.y*k,n.rx*k,n.ry*k,.16,0,Math.PI*2);g.fill();}
  for(const d of layout.sites)districtGround(g,d,mx,my,k);
  for(const n of layout.natural||[])if(n.kind==='grassbank'){
@@ -543,6 +582,7 @@ function mapBase(g,mx,my,m,full,layout){
    for(const p of ctx.walls)if(p.kind&&!p.interior){g.fillStyle=p.col||'#647d6e';g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));}
    g.fillStyle='#3c6746';for(const b of ctx.bushes)if(b.r>=30){g.beginPath();g.arc(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),0,Math.PI*2);g.fill();}
  }
+ g.restore();
 }
 function mapGraphic(mx,my,m,full=false){
  const {g,zone:z,P,W,mapLayout:layout}=ctx,k=m/W;
@@ -558,7 +598,7 @@ function mapGraphic(mx,my,m,full=false){
  g.strokeStyle='#c4a8ff';g.lineWidth=full?3:1.5;g.beginPath();g.arc(mx+z.x*k,my+z.y*k,z.r*k,0,Math.PI*2);g.stroke();
  if(z.to){g.setLineDash(full?[5,4]:[]);g.strokeStyle='#fff';g.lineWidth=full?2:1;g.beginPath();g.arc(mx+z.to.x*k,my+z.to.y*k,z.to.r*k,0,Math.PI*2);g.stroke();g.setLineDash([]);}
  for(const d of ctx.DISTRICTS){
-  if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(12,m*.020));text(m<280?d.short.slice(0,5):m<540?d.short:d.name,x,y,size,'#fff8df','center');}
+  if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(11,m*.017));text(m<280?d.short.slice(0,5):d.short,x,y+size*1.1,size,'#fff8df','center');}
   else circ(mx+d.x*m,my+d.y*m,2.2,'#e4d8a9');
  }
  for(const c of ctx.loot)if(c.vault&&!c.opened){
@@ -583,12 +623,13 @@ function overview(){
  text('ISLAND MAP',W_/2,y-24,20,'#f6efdb','center');
  mapGraphic(x,y,m,true);
  const bx=W_-84,by=8;rect(bx,by,74,32,'#344c41',5);text('CLOSE',bx+37,by+16,12,'#fff','center');
- text('Tap map to set or clear a waypoint',W_/2,y+m+15,11,'#f6efdb','center');
+ text('Tap land to set or clear a waypoint',W_/2,y+m+15,11,'#f6efdb','center');
  text('Cyan: supplies · Violet: exotic vaults',W_/2,y+m+29,10,'#f6efdb','center');
  buttons=[{id:'mapClose',x:bx,y:by,w:74,h:32,act:()=>ctx.toggleMap(false)},
    {id:'mapPin',x,y,w:m,h:m,act:p=>{
      if(!p||p.x<x||p.x>x+m||p.y<y||p.y>y+m)return;
      const point={x:(p.x-x)*ctx.W/m,y:(p.y-y)*ctx.W/m};
+     if(!islandContains(point.x,point.y,ctx.W,16))return;
      ctx.setWaypoint(ctx.waypoint&&Math.hypot(point.x-ctx.waypoint.x,point.y-ctx.waypoint.y)<ctx.W/m*15?null:point);
    }}];
 }

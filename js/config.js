@@ -1,4 +1,4 @@
-export const W=14000,N=60,TAU=Math.PI*2;
+export const W=18000,N=60,TAU=Math.PI*2;
 export const GUNS={
  pistol:{n:'Pistol',dmg:14,rate:.36,spd:760,spread:.05,pel:1,mag:12,rel:1.1,life:.7,critChance:.08,col:'#d8d8d0'},
  smg:{n:'SMG',dmg:9,rate:.09,spd:800,spread:.13,pel:1,mag:30,rel:1.6,life:.6,critChance:.07,col:'#5fd0ff'},
