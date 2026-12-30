@@ -5,6 +5,16 @@ on:
       - '.github/workflows/balance-evaluation.yml'
       - 'scripts/balance-evaluation.mjs'
   workflow_dispatch:
+    inputs:
+      game_mode:
+        description: Game mode to simulate
+        type: choice
+        options: [solo, duo, trio, squads, steady, juggernaut, blitz]
+        default: solo
+      match_count:
+        description: Number of seeded matches (1–1000)
+        type: number
+        default: 100
 jobs:
   evaluate:
     runs-on: ubuntu-latest
@@ -15,7 +25,10 @@ jobs:
         with:
           node-version: 20
       - run: npm test
-      - run: |
+      - env:
+          GAME_MODE: ${{ inputs.game_mode || 'solo' }}
+          MATCH_COUNT: ${{ inputs.match_count || 100 }}
+        run: |
           set -o pipefail
           node scripts/balance-evaluation.mjs | tee balance-results.jsonl
       - uses: actions/upload-artifact@v4

@@ -69,7 +69,7 @@ export function createInventoryUI(ctx){
     toggle.hidden=ctx.state!=='play';
     if(!open)return;
     if(ctx.state!=='play'){close();return;}
-    const p=ctx.P;const sig=JSON.stringify([p.slots,p.cur,p.ammoReserve,selected,moving,p.hp>=100,p.hp>=75,p.armor>=50,p.armor>=100,p.armor>0,!!p.heal,!!p.boost]);
+    const p=ctx.P;const sig=JSON.stringify([p.slots,p.cur,p.ammoReserve,selected,moving,p.hp>=(p.maxHp||100),p.hp>=75,p.armor>=50,p.armor>=100,p.armor>0,!!p.heal,!!p.boost]);
     if(!force&&signature===sig)return;signature=sig;
     reserve.replaceChildren();
     for(const id of AMMO_IDS){const a=AMMO_TYPES[id],n=document.createElement('span');n.className='ammo-family';n.style.color=a.color;n.textContent=a.label+' '+(p.ammoReserve[id]||0)+' / '+a.cap;if(ctx.dropAmmo){const b=document.createElement('button');b.type='button';b.textContent='Drop';b.className='ammo-drop';b.disabled=!p.ammoReserve[id];b.setAttribute('aria-label','Drop '+a.label+' ammo pack');b.addEventListener('click',()=>{ctx.dropAmmo(id);update(true);});n.appendChild(b);}reserve.appendChild(n);}
@@ -96,6 +96,9 @@ export function createInventoryUI(ctx){
         }
         details.appendChild(stats);
         const abilities=[];
+        if(spec.chain)abilities.push('Prism arc: one nearby visible opponent receives 48% of the shot damage.');
+        if(spec.push)abilities.push('Gravity pulse: pushes a surviving opponent away, stopping at cover.');
+        if(spec.siphon)abilities.push('Aether siphon: restores shield from actual damage, up to 12 per hit.');
         if(spec.boom)abilities.push('Area burst: affects nearby contestants.');
         if(spec.slow)abilities.push('Frost effect: slows movement by 25% for '+spec.slow+' seconds.');
         if(spec.burst)abilities.push('Burst: releases '+spec.burst+' shots per activation.');

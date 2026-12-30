@@ -1,4 +1,5 @@
-import { N, TAU,AMMO_IDS,AMMO_TYPES,ammoDrop } from "../config.js";
+import { modeFor } from "./modes.js";
+import { TAU,AMMO_IDS,AMMO_TYPES,ammoDrop } from "../config.js";
 
 import { makeLoadout } from "./inventory.js";
 import { rollSupply } from "./loot.js";
@@ -7,8 +8,8 @@ import {DISTRICTS,buildPOILayout,districtAt} from './pois.js';
 export {DISTRICTS} from './pois.js';
 
 export function createMatchSystem(ctx) {
-  function start(deployment = "random", cosmeticColor = "#ff5a36") {
-    ctx.world.reset();
+  function start(deployment = "random", cosmeticColor = "#ff5a36", modeId="solo", cosmetics={}) {
+    const mode=modeFor(modeId);ctx.world.reset();
     ctx.buildings = []; ctx.bushes = []; ctx.loot = []; ctx.shots = []; ctx.fx = []; ctx.feed = []; ctx.time = 0;
     const layout=buildPOILayout({W:ctx.W,addWall:ctx.addWall,buildings:ctx.buildings,bushes:ctx.bushes});
     ctx.mapLayout=layout;
@@ -59,12 +60,13 @@ export function createMatchSystem(ctx) {
     for(let i=0;i<49;i++){const p=spot(p=>far(p,55),25),id=AMMO_IDS[i%AMMO_IDS.length],a=AMMO_TYPES[id];used.push(p);ctx.loot.push({...p,...ammoDrop(id,Math.round(ctx.rnd(a.min,a.max)))});}
     const names = ['Juniper','Moss','Ace','Vex','Pickle','Rook','Nova','Biscuit','Fang','Echo','Tango','Waffle','Grit','Sable','Zed','Maple','Bruno','Kit','Flint','Onyx','Pepper','Jinx','Cobalt','Hazel','Ridge','Mango','Sprocket','Luna','Dune'];
     ctx.ents = [];
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < mode.count; i++) {
+      const team=mode.boss?(i===0?0:1):Math.floor(i/mode.size),leader=!mode.boss&&mode.size>1?ctx.ents.find(e=>e.team===team):null;
       let p, tries = 0;
-      const district = i === 0 ? DISTRICTS.find(d => d.id === deployment) : i%3!==0 ? DISTRICTS[(i-1-Math.floor(i/3))%DISTRICTS.length] : null;
-      const valid=q=>clear(q,30)&&ctx.ents.every(e=>ctx.dist(e,q)>=250)&&(!district||Math.hypot(q.x-district.x*ctx.W,q.y-district.y*ctx.W)<=490);
+      const district = leader?null:i === 0 ? DISTRICTS.find(d => d.id === deployment) : i%3!==0 ? DISTRICTS[(i-1-Math.floor(i/3))%DISTRICTS.length] : null;
+      const valid=q=>clear(q,30)&&ctx.ents.every(e=>ctx.dist(e,q)>=(leader&&e.team===team?70:250))&&(!district||Math.hypot(q.x-district.x*ctx.W,q.y-district.y*ctx.W)<=490)&&(!leader||ctx.dist(leader,q)<=460);
       while(tries++<40){
-        const q=district?ctx.world.freeSpotNear(district.x*ctx.W,district.y*ctx.W,490):ctx.freeSpot();
+        const q=leader?ctx.world.freeSpotNear(leader.x,leader.y,460):district?ctx.world.freeSpotNear(district.x*ctx.W,district.y*ctx.W,490):ctx.freeSpot();
         if(valid(q)){p=q;break;}
       }
       if(!p){
@@ -73,12 +75,13 @@ export function createMatchSystem(ctx) {
           if(valid({x,y})){p={x,y};break;}
         }
       }
-      if(!p&&i>0)p=spot(q=>ctx.ents.every(e=>ctx.dist(e,q)>=250),30);
+      if(!p&&i>0)p=spot(q=>ctx.ents.every(e=>ctx.dist(e,q)>=(leader&&e.team===team?70:250)),30);
       if(!p)throw new Error('No valid deployment position');
-      ctx.ents.push({ ...p, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
+      ctx.ents.push({ ...p, team, r: 16, hp: 100, armor: 0, ...makeLoadout(ctx.gun('pistol'),!i), cd: 0, rel: 0, heal: 0, a: ctx.rnd(0, TAU), kills: 0,
         bot: i > 0, name: i ? names[i - 1] : 'You', col: i ? `hsl(${(i * 47) % 360} 55% 55%)` : '#ff5a36', think: i ? ctx.rnd(0, .45) : 0, strafe: 1, goal: null, skill: ctx.rnd(.35, .8), seen: 0, stuck: 0, side: 1 });
     }
-    ctx.P = ctx.ents[0]; ctx.P.col=cosmeticColor; ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
+    ctx.P = ctx.ents[0]; ctx.P.col=cosmeticColor;ctx.P.cosmetics=cosmetics;
+    if(mode.boss){ctx.P.hp=ctx.P.maxHp=600;ctx.P.armor=100;ctx.P.juggernaut=true;ctx.P.slots[0]=ctx.gun("rifle_legendary");ctx.P.slots[2]=ctx.gun("lmg_epic");ctx.P.ammoReserve.medium=150;} ctx.cam.x = ctx.P.x; ctx.cam.y = ctx.P.y;
     ctx.input.lock = null;
     for (const k in ctx.input.keys) delete ctx.input.keys[k];
     for (const k in ctx.input.sticks) delete ctx.input.sticks[k];
@@ -86,14 +89,14 @@ export function createMatchSystem(ctx) {
     ctx.title.textContent = 'Last Circle';
     ctx.go.textContent = 'Deploy';
     ctx.onStart?.();
-    ctx.zone = { x: ctx.W / 2, y: ctx.W / 2, r: ctx.W * .75, from: null, to: null, phase: 0, t: 60, shrinking: false };
+    ctx.zone = { x: ctx.W / 2, y: ctx.W / 2, r: ctx.W * .75, from: null, to: null, phase: 0, t: mode.steady?10:mode.blitz?25:60, shrinking: false, steady:!!mode.steady, blitz:!!mode.blitz };
     ctx.state = 'play'; ctx.card.style.display = 'none';
   }
   function end(win, place, draw=false) {
     if (ctx.state !== 'play') return;
     ctx.state = 'over';
     ctx.title.textContent = draw ? 'Draw' : win ? 'You won!' : 'Eliminated';
-    ctx.msg.textContent = `You placed #${place} of ${N} with ${ctx.P.kills} elimination${ctx.P.kills === 1 ? '' : 's'}.`;
+    ctx.msg.textContent = `You placed #${place} of ${new Set(ctx.ents.map(e=>e.team??e)).size} ${new Set(ctx.ents.map(e=>e.team??e)).size<ctx.ents.length?"teams":"contestants"} with ${ctx.P.kills} elimination${ctx.P.kills === 1 ? '' : 's'}.`;
     ctx.go.textContent = 'Play again';
     ctx.onEnd?.({win,place,draw,seconds:ctx.time,kills:ctx.P.kills});
     for (const k in ctx.input.sticks) delete ctx.input.sticks[k];

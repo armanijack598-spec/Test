@@ -94,3 +94,20 @@ for(let offset=0;offset<runs;offset++){
  }catch(error){throw new Error('Audit failed at seed '+seed,{cause:error});}
 }
 console.log('Audit passed: cover, cooldown, input validation, projectile sweep, same-tick draw and '+runs*250+' seeded inventory operations (starting seed '+seedArg+').');
+
+// Exotic effect fixtures: actual damage, one chain, blocked chain, friendly
+// immunity, displacement that stops at cover, and capped shield conversion.
+{
+ const a=entity(100,100),b=entity(140,100),c=entity(180,100),friend=entity(145,100);
+ a.team=friend.team=0;b.team=1;c.team=2;a.armor=0;
+ const effects={P:a,ents:[a,b,c,friend],GUNS,shots:[],fx:[],loot:[],feed:[],rnd:(x,y)=>(x+y)/2,lineClear:()=>true,move:(e,x,y)=>{e.x+=x;e.y+=y;return false;}};
+ const combat=createCombatSystem(effects);
+ combat.impact(b,{own:a,dmg:20,chain:100});
+ assert.equal(b.hp,80);assert.equal(c.hp,90.4);assert.equal(friend.hp,100);
+ effects.lineClear=()=>false;combat.impact(b,{own:a,dmg:10,chain:100});assert.equal(c.hp,90.4);
+ const x=b.x;combat.impact(b,{own:a,dmg:1,push:72,vx:1,vy:0});assert.equal(b.x,x+72);
+ effects.move=()=>true;combat.impact(b,{own:a,dmg:1,push:72,vx:1,vy:0});assert.equal(b.x,x+72);
+ combat.impact(b,{own:a,dmg:40,siphon:.35});assert.equal(a.armor,12);
+ combat.impact(friend,{own:a,dmg:20,siphon:.35});assert.equal(friend.hp,100);assert.equal(a.armor,12);
+}
+console.log('Exotic chain, displacement, shield siphon and allied immunity passed.');

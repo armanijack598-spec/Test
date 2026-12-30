@@ -5,7 +5,7 @@ export const ZONE_SHRINK_SECONDS = 42;
 
 export function createZoneSystem(ctx) {
   function updateZone(dt) {
-    const z = ctx.zone;
+    const z = ctx.zone,shrink=z.blitz?24:ZONE_SHRINK_SECONDS;
     if (z.phase >= ZONE_RADII.length) {
       z.t -= dt;
       if (z.t <= 0) z.r = Math.max(0, z.r - 2 * dt);
@@ -31,11 +31,11 @@ export function createZoneSystem(ctx) {
     }
     z.t -= dt;
     if (!z.shrinking) {
-      if (z.t <= 0) { z.shrinking = true; z.t = ZONE_SHRINK_SECONDS; z.from = { x: z.x, y: z.y, r: z.r }; }
+      if (z.t <= 0) { z.shrinking = true; z.t = shrink; z.from = { x: z.x, y: z.y, r: z.r }; }
     } else {
-      const k = clamp(1 - z.t / ZONE_SHRINK_SECONDS, 0, 1);
+      const k = clamp(1 - z.t / shrink, 0, 1);
       for (const p of ['x', 'y', 'r']) z[p] = z.from[p] + (z.to[p] - z.from[p]) * k;
-      if (z.t <= 0) { z.shrinking = false; z.phase++; z.to = null; z.t = ZONE_SHRINK_SECONDS; }
+      if (z.t <= 0) { z.shrinking = false; z.phase++; z.to = null; z.t = z.steady?0:shrink; }
     }
   }
   return { updateZone };

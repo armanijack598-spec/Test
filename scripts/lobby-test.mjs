@@ -37,7 +37,7 @@ $('lobby-shop-grid').children[0].children.at(-1).click();
 assert.equal(profile.equipped.id,'copper');
 $('lobby-tab-pass').click();
 assert.equal($('lobby-pass').hidden,false);
-assert.equal($('lobby-tier-grid').children.length,18);
+assert.equal($('lobby-tier-grid').children.length,100);
 assert.equal($('lobby-level').textContent,'Tier 2');
 const tiers=$('lobby-tier-grid').children;
 assert.equal(tiers[0].className,'pass-step ready');

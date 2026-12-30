@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createProfile,TIERS} from '../js/systems/profile.js';
+import {createProfile,TIERS,COSMETICS,COSMETIC_KINDS} from '../js/systems/profile.js';
 const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
 const p=createProfile(storage);assert.equal(p.equipped.id,'ember');assert.equal(p.data.tokens,0);assert.equal(p.redeem('copper'),false);
 assert.equal(p.equip('cobalt'),false,'locked cosmetic cannot equip');
@@ -35,3 +35,21 @@ const old=createProfile(legacy);assert.equal(old.equipped.id,'cobalt');assert.ok
 assert.equal(old.claimTier(1),true,'existing owner may collect the new fixed bonus');
 assert.equal(old.data.owned.filter(id=>id==='cobalt').length,1);
 console.log('Battle pass claim, claim-all, persistence and legacy migration passed.');
+
+// Full track and shop: catalog identity, category equip, independent slots,
+// progression preservation, fixed token claims, and persisted extra cosmetics.
+assert.equal(TIERS.length,100);assert.equal(COSMETICS.filter(c=>c.source==='shop').length,100);
+assert.equal(new Set(COSMETICS.map(c=>c.id)).size,COSMETICS.length);
+assert.ok(TIERS.every((t,i)=>i===0||t.xp>TIERS[i-1].xp));
+const allStorage={getItem:()=>JSON.stringify({version:1,xp:TIERS.at(-1).xp,tokens:5000}),setItem:(k,v)=>allStorage.saved=v};
+const full=createProfile(allStorage);assert.equal(full.claimAll(),100);assert.equal(full.claimAll(),0);
+for(const kind of Object.keys(COSMETIC_KINDS)){
+ const c=COSMETICS.find(c=>c.kind===kind&&c.source==='pass');assert.ok(full.equip(c.id));
+}
+assert.equal(Object.keys(full.loadout).length,5);
+const later=createProfile({getItem:()=>allStorage.saved});assert.equal(Object.keys(later.loadout).length,5);
+const shopExtra=COSMETICS.find(c=>c.kind==='trail'&&c.source==='shop');
+assert.ok(full.redeem(shopExtra.id));assert.ok(full.equip(shopExtra.id));assert.equal(full.loadout.trail.id,shopExtra.id);assert.ok(full.loadout.back);
+assert.ok(full.unequip(shopExtra.id));assert.equal(full.loadout.trail,undefined);
+assert.equal(full.award({place:7,win:false,fieldSize:7}).xp,100,'squad placement rewards must not all receive top bonus');
+console.log('100 tiers, 100 shop items, six cosmetic categories, persisted loadouts and mode rewards passed.');

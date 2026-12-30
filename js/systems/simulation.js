@@ -1,3 +1,4 @@
+import {allied,matchOutcome} from "./modes.js";
 import {activeGun,finishHeal,spendAmmo} from "./inventory.js";
 export function createSimulationSystem(ctx) {
   function update(dt) {
@@ -29,7 +30,7 @@ export function createSimulationSystem(ctx) {
         let first=wallT,target=null;
         const dx=tx-x,dy=ty-y,a=dx*dx+dy*dy;
         for(const e of ctx.ents){
-          if(e===b.own||e.hp<=0||(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false))continue;
+          if(e===b.own||allied(e,b.own)||e.hp<=0||(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false))continue;
           const ox=x-e.x,oy=y-e.y,c=ox*ox+oy*oy-e.r*e.r,q=ox*dx+oy*dy;
           const discriminant=q*q-a*c;
           const t=c<=0?0:a>0&&discriminant>=0?(-q-Math.sqrt(discriminant))/a:Infinity;
@@ -38,7 +39,7 @@ export function createSimulationSystem(ctx) {
         if(target){
           b.x=x+dx*first;b.y=y+dy*first;
           if(b.slow)target.chill=b.slow;
-          if(!b.boom)ctx.hurt(target,b.dmg,b.own,b.crit);
+          if(!b.boom){if(ctx.impact)ctx.impact(target,b);else ctx.hurt(target,b.dmg,b.own,b.crit);}
           dead=true;ctx.fx.push({x:b.x,y:b.y,vx:ctx.rnd(-60,60),vy:ctx.rnd(-60,60),t:.25,col:'#fff'});break;
         }
         if(wallT<=1){const t=Math.max(0,wallT-1e-5);b.x=x+dx*t;b.y=y+dy*t;dead = true; ctx.fx.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: .15, col: '#fff' }); break; }
@@ -49,9 +50,8 @@ export function createSimulationSystem(ctx) {
     // Resolve after every damage source in this tick, including projectiles
     // that remain in flight after their owner is eliminated.
     if(ctx.state==='play'){
-      const alive=ctx.ents.filter(e=>e.hp>0);
-      if(ctx.P.hp<=0)ctx.end?.(false,alive.length+1,alive.length===0);
-      else if(alive.length===1)ctx.end?.(true,1);
+      const outcome=matchOutcome(ctx.ents,ctx.P);
+      if(outcome)ctx.end?.(outcome.win,outcome.place,outcome.draw||undefined);
     }
     for (let i = ctx.fx.length - 1; i >= 0; i--) { const f = ctx.fx[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.t <= 0) ctx.fx.splice(i, 1); }
     for (let i = ctx.feed.length - 1; i >= 0; i--) if ((ctx.feed[i].t -= dt) <= 0) ctx.feed.splice(i, 1);

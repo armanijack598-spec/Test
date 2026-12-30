@@ -43,7 +43,7 @@ export function rearrange(e,from,to){
 export function canUse(e,type){
   if(e.hp<=0||e.heal>0||e.rel>0)return false;
   switch(type){
-    case 'med':return e.hp<100&&!e.heal;
+    case 'med':return e.hp<(e.maxHp||100)&&!e.heal;
     case 'bandage':return e.hp<75;
     case 'armor':case 'shield_large':return e.armor<100;
     case 'shield_small':return e.armor<50;
@@ -74,7 +74,7 @@ export function useSlot(e,index=e.cur){
 }
 export function finishHeal(e){
   const item=e.healItem;e.heal=0;e.healItem=null;
-  if(item&&removeOne(e,item)){e.hp=Math.min(100,e.hp+55);return true;}
+  if(item&&removeOne(e,item)){e.hp=Math.min(e.maxHp||100,e.hp+55);return true;}
   return false;
 }
 export function dropSlot(e,index,loot,x=e.x,y=e.y){

@@ -1,3 +1,4 @@
+import {modeFor,allied,remainingTeams} from './systems/modes.js';
 import {createProfile} from './systems/profile.js';
 import {createLobbyUI} from './systems/lobby.js';
 import { W, N, TAU, GUNS, RARITIES, BASE_GUNS, ODDS,AMMO_IDS,AMMO_TYPES,ammoTypeOf,ammoDrop,VAULT_CHALLENGES,vaultRequirements,chestOpenSeconds } from "./config.js";
@@ -27,6 +28,7 @@ function resize(){dpr=Math.min(devicePixelRatio||1,2);W_=cv.clientWidth;H_=cv.cl
 addEventListener('resize',resize);resize();
 
 const world=createWorld(W);
+let currentMode=modeFor("solo");
 let walls=world.walls, buildings=[], spectator=null, mapLayout=null, mapOpen=false, waypoint=null;
 const addWall=world.addWall, hitsWall=world.hitsWall, freeSpot=world.freeSpot;
 function visibleToPlayer(e){return !P||P.bot||Math.abs(e.x-P.x)*zoom<=W_/2&&Math.abs(e.y-P.y)*zoom<=H_/2;}
@@ -38,13 +40,13 @@ const runtimeContext = {
   hitsWall, lineClear:world.lineClear, dropPoint:(e,p)=>p.x>=16&&p.y>=16&&p.x<=W-16&&p.y<=W-16&&!hitsWall(p.x,p.y,12)&&world.lineClear(e,p)?p:e, move, visibleToPlayer, canOpenVault, onDamage:recordVaultCombat, end: (...args)=>end(...args)
 };
 const combat = createCombatSystem(runtimeContext);
-const {HEAL,reload,fire,startHeal,swap,hurt,explode}=combat;
+const {HEAL,reload,fire,startHeal,swap,hurt,explode,impact}=combat;
 const botContext=Object.create(runtimeContext);
 Object.assign(botContext,{fire,reload,startHeal});
 const {hidden,sight,botThink,updateBot}=createBotSystem(botContext);
 const renderContext={
   get g(){return g}, get dpr(){return dpr}, get W_(){return W_}, get H_(){return H_},
-  get P(){return P}, get viewer(){return state==="spectate"?spectator:P}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
+  get P(){return P}, get viewer(){return state==="spectate"?spectator:P.hp>0?P:ents.find(e=>e.hp>0&&allied(P,e))||P}, get mode(){return currentMode}, get cam(){return cam}, get scale(){return scale}, get zoom(){return zoom}, set zoom(v){zoom=v},
   get time(){return time}, get state(){return state}, get ents(){return ents}, get loot(){return loot}, get openingChest(){return openingChest}, vaultStatus, get nextResupply(){return nextResupply},
   get shots(){return shots}, get fx(){return fx}, get feed(){return feed}, get zone(){return zone},
   get bushes(){return bushes}, get walls(){return walls}, get buildings(){return buildings}, get mapLayout(){return mapLayout}, get mapOpen(){return mapOpen}, get waypoint(){return waypoint}, setWaypoint, toggleMap, DISTRICTS, get lock(){return input.lock}, get sticks(){return input.sticks},
@@ -208,7 +210,7 @@ ui('go').addEventListener('click',unlockAudio);
 ui('sound')?.addEventListener('change',unlockAudio);
 function toggleMap(force){mapOpen=typeof force==='boolean'?force:!mapOpen;for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;input.lock=null;}
 function setWaypoint(p){waypoint=p?{x:clamp(p.x,0,W),y:clamp(p.y,0,W)}:null;}
-function newGame(deployment = ui('deployment')?.value || 'random'){evaluationMode=false;practiceMode=ui("practice-mode")?.checked===true;matchId=globalThis.crypto?.randomUUID?.()??(Date.now()+"-"+(++matchSerial));mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color);addVaults();playCue('deploy');}
+function newGame(deployment = ui('deployment')?.value || 'random',modeId=ui('game-mode')?.value||'solo'){currentMode=modeFor(modeId);evaluationMode=false;practiceMode=ui("practice-mode")?.checked===true;matchId=globalThis.crypto?.randomUUID?.()??(Date.now()+"-"+(++matchSerial));mapOpen=false;waypoint=null;match.start(deployment,profile.equipped.color,modeId,profile.loadout);addVaults();playCue('deploy');}
 function showLobbyPanel(){
   card.classList?.add('lobby-active');if(ui('box'))ui('box').hidden=true;lobbyUI.show();
 }
@@ -274,7 +276,7 @@ function end(win,place,draw=false){if(!evaluationMode)match.end(win,place,draw)}
 
 
 const inputContext={
-  cv, get state(){return state}, get P(){return P}, get time(){return time}, get W_(){return W_},
+  cv, get state(){return state==="play"&&P.hp<=0?"spectate":state}, get P(){return P}, get time(){return time}, get W_(){return W_},
   getButtons:()=>renderer.buttons, startHeal,swap,reload,nearbyChest,openChest,nearGun,takeGun,selectSlot,useSelected,toggleInventory,inventoryOpen:()=>inventoryUI.open, mapOpen:()=>mapOpen,toggleMap, toggleSpawnMenu:()=>spawnMenu?.toggle()
 };
 const renderer=createRenderer(renderContext);
@@ -282,7 +284,7 @@ const draw=renderer.draw;
 const input=createInputSystem(inputContext);
 const inventory=createInventorySystem({get loot(){return loot},dist,lineClear:world.lineClear,autoPickupWeapons:()=>profile.data.settings.autoPickupWeapons});
 const inventoryUI=createInventoryUI({
-  get P(){return P},get state(){return state},
+  get P(){return P},get state(){return state==="play"&&P.hp<=0?"spectate":state},
   select:(i)=>selectSlot(P,i),swap:(from,to)=>rearrange(P,from,to),
   use:(i)=>useSlot(P,i),drop:(i)=>dropSlot(P,i,loot),dropAmmo:id=>dropAmmo(P,id,loot),
   clearInput(){for(const k in input.keys)delete input.keys[k];for(const k in input.sticks)delete input.sticks[k];input.mouse.down=false;}
@@ -313,7 +315,7 @@ const matchContext={
     spawnMenu.setEnabled?.(false);
     inventoryUI.close();mapOpen=false;
     showResultPanel();
-    const reward=practiceMode||draw?{xp:0,tokens:0}:profile.award({win,place,seconds,kills,matchId});
+    const reward=practiceMode||draw?{xp:0,tokens:0}:profile.award({win,place,seconds,kills,matchId,fieldSize:new Set(ents.map(e=>e.team??e)).size});
     if(ui('match-rewards'))ui('match-rewards').textContent=practiceMode?'Practice match · no progression':draw?'Draw · no progression':'+'+reward.xp+' XP · +'+reward.tokens+' tokens';
     if(ui('replay'))ui('replay').textContent='Play again';
     playCue('result');
@@ -332,7 +334,7 @@ const matchContext={
 };
 const match=createMatchSystem(matchContext);
 const simulation=createSimulationSystem({
-  GUNS,rnd,dist,hitsWall,traceWall:world.traceWall,end,fire,updateZone,updateBot,updatePlayer,autoTake,nearbyChest,hurt,explode,
+  GUNS,rnd,dist,hitsWall,traceWall:world.traceWall,end,fire,updateZone,updateBot,updatePlayer,autoTake,nearbyChest,hurt,explode,impact,
   get time(){return time},set time(v){time=v},get ents(){return ents},get P(){return P},get state(){return state},
   get zone(){return zone},get loot(){return loot},get shots(){return shots},get fx(){return fx},get feed(){return feed},
   set activeChest(v){activeChest=v},updateChestOpening,updateBotChest
@@ -346,7 +348,7 @@ function update(dt){
   inventoryUI.update();
   if(state==='play'&&!wasShrinking&&zone.shrinking)playCue('zone');
   if(state==='spectate'){
-    if(ents.filter(e=>e.hp>0).length<2)showResults();
+    if(remainingTeams(ents).size<2)showResults();
     else if(!spectator||spectator.hp<=0)cycleSpectator();
     else if(ui('watch-name')){const label=spectator.name+' · '+ents.filter(e=>e.hp>0).length+' remaining';if(ui('watch-name').textContent!==label)ui('watch-name').textContent=label;}
   }
@@ -355,6 +357,6 @@ function update(dt){
 
 
 bootGame({go:document.getElementById('go'),replay:ui('replay'),onMenu:showLobbyPanel,onError:showErrorPanel,title:document.getElementById('title'),msg:document.getElementById('msg'),newGame,draw,update,get state(){return state},set state(v){state=v},card});
-if(typeof process!=='undefined'&&process.versions?.node)window.__lc={step:update,get s(){return{ents,state,zone,P,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length},vaults:{spawned:chests.filter(c=>c.vault).length,opened:chests.filter(c=>c.vault&&c.opened).length}}},start:newGame,startEvaluation(){newGame("random");evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
+if(typeof process!=='undefined'&&process.versions?.node)window.__lc={step:update,get s(){return{ents,state,zone,P,mode:currentMode,mapLayout,buildings,walls,bushes,loot,mapOpen,nextResupply,waypoint,resupply:{spawned:resupplyIndex,opened:chests.filter(c=>c.resupply&&c.opened).length},vaults:{spawned:chests.filter(c=>c.vault).length,opened:chests.filter(c=>c.vault&&c.opened).length}}},start:newGame,startEvaluation(modeId='solo'){newGame("random",modeId);evaluationMode=true;P.bot=true;},draw,toggleMap,get buttons(){return renderer.buttons},openChest,spawnMenu,inventoryUI,inventory,profile,useSelected:()=>useSelected(P),selectSlot:(i)=>selectSlot(P,i),rearrange:(i,j)=>rearrange(P,i,j),useSlot:(i)=>useSlot(P,i),reload:()=>reload(P),beginSpectate,cycleSpectator,showResults,get spectator(){return spectator}};
 
 

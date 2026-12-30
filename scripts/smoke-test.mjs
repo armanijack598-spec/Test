@@ -210,11 +210,11 @@ console.log('Chest supply and reserve integration passed.');
 // Every exotic has its own single-use terminal with contestant-specific requirements.
 window.__lc.start('works');
 const vaults=game.loot.filter(l=>l.vault);
-assert.equal(vaults.length,6);assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,6);
+assert.equal(vaults.length,VAULT_CHALLENGES.length);assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,VAULT_CHALLENGES.length);
 assert.deepEqual(vaults.map(l=>l.challenge.weapon).sort(),VAULT_CHALLENGES.map(l=>l.weapon).sort());
 assert.ok(vaults.every(l=>GUNS[l.challenge.weapon].exotic));
 const frost=vaults.find(l=>l.poi==='works');
-for(const e of game.ents.slice(1)){e.x=5400;e.y=5400;e.think=99;e.goal=null;e.target=null;}
+for(const e of game.ents.slice(1)){e.x=5400;e.y=5400;e.think=999;e.goal=null;e.target=null;}
 game.P.x=frost.x;game.P.y=frost.y;
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(frost.opened,false,'locked vault rejects interaction');
@@ -224,7 +224,12 @@ for(const local of localChests){
   for(let i=0;i<50;i++)window.__lc.step(1/60);
   assert.ok(local.opened);
 }
+const remoteChest=game.loot.find(l=>l.type==='chest'&&l.poi!=='works'&&l.poi&&!l.rare);
+game.P.x=remoteChest.x;game.P.y=remoteChest.y;window.__lc.openChest(remoteChest);
+for(let i=0;i<50;i++)window.__lc.step(1/60);
+assert.ok(remoteChest.opened);
 game.P.x=frost.x;game.P.y=frost.y;game.P.armor=100;
+game.zone.t=999; // isolate the long objective from a randomly selected storm
 window.__lc.openChest(frost);for(let i=0;i<50;i++)window.__lc.step(1/60);
 assert.equal(frost.opened,false,'chests and shield alone do not satisfy the time requirement');
 while(game.time<frost.challenge.time+.2)window.__lc.step(1/30);
@@ -256,7 +261,7 @@ window.__lc.step(1/60);
 assert.equal(game.P.poiDamage.works,prevLocalDamage+10,'local damage credit caps at actual damage');
 assert.equal(game.P.poiKills.works,prevLocalKills+1,'local elimination credit');
 
-window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,6);
+window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,VAULT_CHALLENGES.length);
 assert.ok(!game.P.poiChests,'POI challenge progress resets');
 const baselineScale=game.scale;game.P.slots[1]={k:'sniper_rare',ammo:5};
 window.__lc.selectSlot(1);for(let i=0;i<70;i++)window.__lc.draw();
@@ -359,10 +364,10 @@ console.log('HUD rotation and independent map/reload touch targets passed at 10 
 
 // Each exotic has distinct, independently enforced requirements.
 for(const r of VAULT_CHALLENGES){
-  const participant={poiChests:{[r.poi]:r.chests},poiTime:{[r.poi]:r.dwell},armor:r.shield,kills:r.kills,poiKills:{[r.poi]:r.localKills},poiDamage:{[r.poi]:r.localDamage},ammoReserve:r.ammo?{[r.ammo.id]:r.ammo.amount}:{}};
+  const participant={poiChests:{[r.poi]:r.chests,other:r.foreign},poiTime:{[r.poi]:r.dwell},armor:r.shield,kills:r.kills,poiKills:{[r.poi]:r.localKills},poiDamage:{[r.poi]:r.localDamage},ammoReserve:r.ammo?{[r.ammo.id]:r.ammo.amount}:{}};
   assert.ok(vaultRequirements(r,participant,r.time).every(c=>c.done),r.weapon+' should unlock at exact goal');
   assert.ok(vaultRequirements(r,participant,r.time-1).some(c=>!c.done),r.weapon+' cannot unlock before time gate');
-  const missing={...participant,poiChests:{[r.poi]:r.chests-1}};
+  const missing={...participant,poiChests:{[r.poi]:r.chests-1,other:r.foreign}};
   assert.ok(vaultRequirements(r,missing,r.time).some(c=>!c.done),r.weapon+' requires local chests');
   for(const [field,goal] of [['armor',r.shield],['kills',r.kills],['poiKills',r.localKills],['poiDamage',r.localDamage],['ammoReserve',r.ammo?.amount]]){
     if(!goal)continue;
@@ -370,4 +375,31 @@ for(const r of VAULT_CHALLENGES){
     assert.ok(vaultRequirements(r,{...participant,[field]:value},r.time).some(c=>!c.done),r.weapon+' requires '+field);
   }
 }
-console.log('All six exotic vault conditions passed at boundary values.');
+console.log('All nine exotic vault conditions passed at boundary values.');
+
+// Mode integration: distinct team counts, AI teammates, victory after team
+// elimination, altered storm cadence and boss loadout.
+const {MODES,remainingTeams,allied}=await import('../js/systems/modes.js');
+for(const [id,mode] of Object.entries(MODES)){
+  window.__lc.start('crossing',id);
+  assert.equal(game.ents.length,mode.count);
+  assert.equal(remainingTeams(game.ents).size,mode.boss?2:mode.count/mode.size);
+  assert.equal(game.ents.filter(e=>allied(e,game.P)).length,mode.boss?0:mode.size-1);
+  assert.equal(game.P.hp,mode.boss?600:100);
+  assert.equal(game.zone.t,mode.steady?10:mode.blitz?25:60);
+  assert.doesNotThrow(()=>window.__lc.draw());
+  for(let i=0;i<20;i++)window.__lc.step(1/60);
+  assert.equal(game.state,'play');
+}
+window.__lc.start('random','duo');
+const teammate=game.ents.find(e=>allied(e,game.P));
+for(const e of game.ents){e.think=999;e.goal=null;e.target=null;}
+teammate.x=game.P.x;teammate.y=game.P.y;
+game.shots.push({x:teammate.x,y:teammate.y,vx:0,vy:0,life:1,dmg:200,own:game.P});
+window.__lc.step(1/60);assert.equal(teammate.hp,100,'teammates are immune to allied shots');
+game.P.hp=0;window.__lc.step(1/60);
+assert.equal(game.state,'play','player must not lose while teammate lives');window.__lc.draw();
+for(const e of game.ents)if(e.team!==teammate.team)e.hp=0;
+window.__lc.step(1/60);assert.equal(game.state,'over');assert.equal(elements.title.textContent,'You won!');
+window.__lc.start('random','solo');assert.equal(game.P.maxHp,undefined,'mode stats reset');
+console.log('Seven mode starts, team immunity, team victory and reset passed.');

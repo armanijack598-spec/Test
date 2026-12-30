@@ -44,5 +44,5 @@ for(const id of names){
   }
   assert(opaque>100&&transparent>100&&lit>opaque*.2,id+' must contain colored artwork and transparent space');
 }
-assert.equal(CLASSIC_SPRITES.length,36);assert.equal(ILLUSTRATED_SPRITES.length,0);
+assert.equal(CLASSIC_SPRITES.length,36);assert.equal(ILLUSTRATED_SPRITES.length,3);
 console.log('Original sprite manifest verified: '+CLASSIC_SPRITES.length+' classic + '+ILLUSTRATED_SPRITES.length+' illustrated files, item mappings, dimensions and transparency.');
