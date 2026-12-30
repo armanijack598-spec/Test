@@ -1,5 +1,39 @@
 import {EXOTIC_EVENTS} from '../config.js';
 const TAU=Math.PI*2;
+
+// Distinct fictional energy patterns. Each pulse has a visible windup;
+// staggered pulses never reacquire/teleport their aim during the warning.
+const ring=(count,phase=0)=>Array.from({length:count},(_,i)=>phase+i*TAU/count);
+const pulse=(angles,dmg,speed=440,wait=.38,slow=0)=>({angles,dmg,speed,wait,slow});
+const style=(label,windup,recovery,range,pace,ideal,waves)=>({label,windup,recovery,range,pace,ideal,waves});
+export const BOSS_STYLES=Object.freeze({
+ solar_cannon:style('Solar flare',.65,2.1,390,78,180,[pulse([-.36,-.18,0,.18,.36],7),pulse([-.27,-.09,.09,.27],7,420,.52)]),
+ frostbite:style('Frost sweep',.78,2.6,360,63,220,[pulse([-.28,0,.28],8,330,.4,1.4),pulse([-.14,.14],8,330,.62,1.4)]),
+ void_reaper:style('Rift rings',.8,2.8,370,63,150,[pulse(ring(8),9,390),pulse(ring(8,TAU/16),8,390,.65)]),
+ thunderstrike:style('Skybolt',1.05,2.65,435,95,300,[pulse([0],22,610),pulse([-.19,.19],9,500,.55)]),
+ dragon_breath:style('Cinder spiral',.7,2.1,330,102,110,[pulse([-.5,-.25,0,.25,.5],6,370),pulse([-.38,-.12,.12,.38],6,400,.42),pulse([-.25,0,.25],6,430,.42)]),
+ aether_bloom:style('Bloom petals',.85,2.4,390,72,235,[pulse(ring(6),8,355),pulse([-.35,0,.35],11,410,.65)]),
+ phase_bloom:style('Mirage cross',.75,2.5,400,90,245,[pulse([0,TAU/4,TAU/2,TAU*3/4],11,450),pulse([TAU/8,TAU*3/8,TAU*5/8,TAU*7/8],10,450,.57),pulse([0],13,490,.48)])
+});
+const convoyStyle=style('Cargo pulse',.75,2.8,350,80,0,[pulse([-.25,0,.25],7)]);
+const escortStyle=style('Escort pulse',.8,3.1,330,80,0,[pulse([-.08,.08],5)]);
+const profile=n=>n.role==='boss'?BOSS_STYLES[n.event.def.weapon]:n.role==='escort'?escortStyle:convoyStyle;
+
+// Modest scaling for teams; shortened matches get lower integrity so
+// encounters can still be finished before the storm. Juggernaut stays capped.
+export function encounterScale(mode={}){
+ return (mode.blitz ? .82 : mode.steady ? .92 : 1)*(mode.boss?1:1+.07*Math.max(0,Math.min(3,(mode.size||1)-1)));
+}
+function routeMetrics(points){
+ const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y));
+ return lengths;
+}
+function routePoint(e,d){
+ const r=e.route,l=e.lengths;d=Math.max(0,Math.min(l.at(-1),d));
+ let lo=0,hi=l.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(l[m]<=d)lo=m;else hi=m;}
+ const a=r[lo],b=r[hi],t=(d-l[lo])/Math.max(.001,l[hi]-l[lo]);
+ return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,a:Math.atan2(b.y-a.y,b.x-a.x)};
+}
 export function chooseEncounters({random=Math.random,practice=false,boss=false,eligible=()=>true}={}){
  const pool=EXOTIC_EVENTS.filter(eligible);
  if(practice)return [...pool];
@@ -23,7 +57,7 @@ export function roadPatrol(routes,site,clear,safe,used=new Set()){
  for(const road of ordered){
    if(used.has(road.id))continue;
    let run=[];
-   const finish=()=>{if(run.length>=26&&(!best||run.length>best.points.length))best={id:road.id,points:run};run=[];};
+   const finish=()=>{if(run.length>=26&&routeMetrics(run).at(-1)>=320&&(!best||run.length>best.points.length))best={id:road.id,points:run};run=[];};
    for(let i=1;i<road.points.length;i++){
      const a=road.points[i-1],b=road.points[i],n=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/20));
      for(let j=i===1?0:1;j<=n;j++){
@@ -55,9 +89,11 @@ export function createEncounterSystem(ctx){
      if(def.kind==='convoy'){
        const patrol=roadPatrol(layout.roadRoutes,site,clear,safe,used);if(!patrol)continue;
        used.add(patrol.id);e.route=patrol.points;
-       const i=10;
-       e.carrier=actor(e,e.route[i],'carrier',def.hp,29,i);
-       e.members=[e.carrier,actor(e,e.route[5],'escort',145,17,5),actor(e,e.route[0],'escort',145,17,0)];
+       e.lengths=routeMetrics(e.route);e.distance=Math.min(170,e.lengths.at(-1)/2);e.direction=1;
+       const hp=encounterScale(ctx.mode());
+       e.carrier=actor(e,routePoint(e,e.distance),'carrier',Math.round(def.hp*hp),29);
+       e.members=[e.carrier,actor(e,routePoint(e,e.distance-80),'escort',Math.round(145*hp),17),actor(e,routePoint(e,e.distance+80),'escort',Math.round(145*hp),17)];
+       e.members.forEach((n,i)=>n.formationOffset=[0,-80,80][i]);
        e.carrier.shielded=true;
      }else{
        let home=null;
@@ -66,7 +102,7 @@ export function createEncounterSystem(ctx){
          if(safe(p)&&clear(p,32)&&homes.every(h=>dist(h,p)>150)){home=p;break;}
        }
        if(!home)continue;homes.push(home);e.home=home;
-       e.carrier=actor(e,home,'boss',def.hp,30);
+       e.carrier=actor(e,home,'boss',Math.round(def.hp*encounterScale(ctx.mode())),30);
        e.members=[e.carrier];
      }
      events.push(e);npcs.push(...e.members);
@@ -82,29 +118,47 @@ export function createEncounterSystem(ctx){
    }
    return false;
  }
- function patrol(n,dt){
-   const r=n.event.route;
-   if(!r)return;
-   const next=n.routeIndex+n.dir;
-   if(next<0||next>=r.length){n.dir*=-1;return;}
-   if(advance(n,r[next],80,dt))n.routeIndex=next;
+ // All living convoy members use one arc-length clock. At a corner or
+ // turnaround they maintain their slots, instead of independently reversing.
+ function patrol(e,dt){
+   const living=e.members.filter(n=>n.hp>0);
+   const speed=living.some(n=>n.chill>0)?60:80;
+   const min=-Math.min(...living.map(n=>n.formationOffset)),max=e.lengths.at(-1)-Math.max(...living.map(n=>n.formationOffset));
+   const attempt=dir=>{
+     const d=e.distance+dir*speed*dt;if(d<min||d>max)return false;
+     const positions=living.map(n=>routePoint(e,d+n.formationOffset));
+     if(!positions.every((p,i)=>safe(p)&&clear(p,living[i].r,living[i])))return false;
+     e.distance=d;e.direction=dir;
+     living.forEach((n,i)=>{const p=positions[i];n.x=p.x;n.y=p.y;n.a=p.a+(dir<0?Math.PI:0);});
+     return true;
+   };
+   if(!attempt(e.direction))attempt(-e.direction);
  }
  function target(n){
-   return ctx.contestants().filter(t=>t.hp>0&&dist(n,t)<390&&ctx.lineClear(n,t)&&(t!==ctx.player()||ctx.visible(n))).sort((a,b)=>dist(a,n)-dist(b,n))[0];
+   const range=profile(n).range;
+   return ctx.contestants().filter(t=>t.hp>0&&dist(n,t)<range&&ctx.lineClear(n,t)&&(t!==ctx.player()||ctx.visible(n))).sort((a,b)=>dist(a,n)-dist(b,n))[0];
  }
  function attack(n,t,dt){
+   const spec=profile(n);
    n.cooldown=Math.max(0,n.cooldown-dt);
    if(n.windup>0){
      n.windup-=dt;
      if(n.windup<=0){
-       const a=n.aim,pattern=n.role==='escort'?'burst':n.event.def.pattern,enraged=n.role==='boss'&&n.hp<n.maxHp*.5;
-       const offsets=pattern==='ring'?Array.from({length:enraged?10:8},(_,i)=>i*TAU/(enraged?10:8)):pattern==='fan'?[-.31,-.15,0,.15,.31]:[-.07,0,.07];
-       for(const p of offsets)ctx.shots().push({x:n.x,y:n.y,vx:Math.cos(a+p)*440,vy:Math.sin(a+p)*440,life:.92,dmg:n.role==='escort'?5:pattern==='ring'?10:pattern==='fan'?8:9,own:n,col:n.col,playerVisibleAtFire:ctx.visible(n)&&n.visibleAtWindup});
-       n.cooldown=n.role==='escort'?2.8:enraged?1.6:2.5;
+       const phase=n.attackPhase,shot=spec.waves[phase],enraged=n.role==='boss'&&n.hp<n.maxHp*.5;
+       const visible=ctx.visible(n)&&n.visibleAtWindup;
+       for(const offset of shot.angles)ctx.shots().push({x:n.x,y:n.y,vx:Math.cos(n.aim+offset)*shot.speed,vy:Math.sin(n.aim+offset)*shot.speed,life:Math.min(1.25,(spec.range+30)/shot.speed),dmg:shot.dmg,slow:shot.slow||undefined,own:n,col:n.col,playerVisibleAtFire:visible});
+       if(phase+1<spec.waves.length){
+         n.attackPhase++;const next=spec.waves[n.attackPhase];n.warningAngles=next.angles;n.warningRange=Math.min(125,spec.range);n.windup=next.wait;
+       }else{
+         n.warningAngles=null;n.attackPhase=0;n.cooldown=spec.recovery*(enraged ? .78 : 1);
+       }
      }
      return;
    }
-   if(t&&n.cooldown<=0){n.windup=.7;n.aim=Math.atan2(t.y-n.y,t.x-n.x);n.visibleAtWindup=ctx.visible(n);}
+   if(t&&n.cooldown<=0){
+     n.attackPhase=0;n.attackLabel=spec.label;n.warningAngles=spec.waves[0].angles;n.warningRange=Math.min(125,spec.range);
+     n.windup=spec.windup;n.aim=Math.atan2(t.y-n.y,t.x-n.x);n.visibleAtWindup=ctx.visible(n);
+   }
  }
  function tick(dt){
    for(const e of events){
@@ -112,17 +166,18 @@ export function createEncounterSystem(ctx){
      if(!safe(e.carrier)){e.cancelled=true;for(const n of e.members){n.active=false;n.hp=0;}continue;}
      if(!active(e))continue;
      if(!e.announced){e.announced=true;notify(e.def.title+' is active');}
+     if(e.def.kind==='convoy')patrol(e,dt);
      for(const n of e.members){
        if(n.hp<=0)continue;
        n.active=true;n.chill=Math.max(0,n.chill-dt);
        const t=target(n);
        if(n.role==='boss'){
          if(n.windup<=0){
-           const home=e.home,d=dist(n,home);
-           const p=t&&dist(t,home)<540&&dist(n,t)>165?t:d>130?home:{x:home.x+Math.cos(ctx.time()*.3)*110,y:home.y+Math.sin(ctx.time()*.3)*110};
-           advance(n,p,n.hp<n.maxHp*.5?100:75,dt);
+           const home=e.home,d=dist(n,home),spec=profile(n);
+           const p=t&&dist(t,home)<540&&dist(n,t)>spec.ideal?t:d>130?home:{x:home.x+Math.cos(ctx.time()*.3)*110,y:home.y+Math.sin(ctx.time()*.3)*110};
+           advance(n,p,spec.pace*(n.hp<n.maxHp*.5?1.25:1),dt);
          }
-       }else patrol(n,dt);
+       }
        attack(n,t,dt);
      }
    }
