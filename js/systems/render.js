@@ -1,4 +1,3 @@
-import {objectiveItem} from './encounters.js';
 import {COAST,islandContains} from "./island.js";
 import {paintTerrain,paintStreams,nearStream} from "./terrain.js";
 import {drawBack,drawTrail,drawWrap} from "./cosmetic-art.js";
@@ -117,22 +116,7 @@ export function createRenderer(ctx) {
   }
   function chestModel(chest){
     const key=chest.rare?'rareChest':'commonChest';
-    if(objectiveItem(chest)){
-      const g=ctx.g,x=chest.x,y=chest.y,r=chest.challenge,checks=ctx.vaultStatus?.(ctx.P,chest)||[],ready=ctx.canOpenVault?.(ctx.P,chest),pulse=.5+.5*Math.sin(ctx.time*3);
-      const color=ready?r.color:'#687487';
-      circ(x,y,(chest.vault?36:25)+pulse*4,color+'38');
-      g.strokeStyle=color;g.lineWidth=2;g.stroke();
-      if(chest.vault){
-        rect(x-26,y-22,52,44,'#263447',7);rect(x-22,y-18,44,36,color,5);
-        rect(x-11,y-10,22,20,'#24394a',4);text(ready?'ACT':'LOCK',x,y,9,'#f5eaff','center');
-        text(r.title,x,y-48,13,'#f4e7ff','center');
-        text(ctx.GUNS[r.weapon].n,x,y-34,11,r.color,'center');
-      }else{
-        rect(x-14,y-20,28,40,'#263447',5);rect(x-10,y-16,20,23,color,5);
-        circ(x,y-5,5,'#f4f7fa');text(chest.label,x,y-31,12,'#f4e7ff','center');
-      }
-      if(ctx.P&&ctx.dist(ctx.P,chest)<135)checks.forEach((r,i)=>text((r.done?'✓ ':'')+r.label,x,y+34+i*15,11,r.done?'#a3f8ba':'#fff1d8','center'));
-    }else if(chest.resupply){
+    if(chest.resupply){
       const g=ctx.g,x=chest.x,y=chest.y;
       circ(x,y,37,'#72dce655');g.strokeStyle='#8cecf1';g.lineWidth=2;g.stroke();
       rect(x-26,y-21,52,42,'#244f61',6);rect(x-23,y-18,46,36,'#74cbd1',4);
@@ -569,11 +553,36 @@ function draw(){
   if(!seen(l.x,l.y))continue;
   if(l.type==='gun'){pickup(l,time);continue}
   circ(l.x+2,l.y+5,15,'#142a3255');
-  if(l.type==='chest'||objectiveItem(l)){chestModel(l)}
+  if(l.type==='chest'){chestModel(l)}
   else if(ammoTypeOf(l)){const a=AMMO_TYPES[ammoTypeOf(l)];rect(l.x-16,l.y-12,32,24,'#273841',4);rect(l.x-13,l.y-9,26,18,a.color,3);text(a.mark,l.x,l.y,13,'#15252c','center');text(String(l.amount),l.x,l.y+19,10,'#fff','center');}
   else if(l.type==='med'){itemModel('med',l.x,l.y)}
   else if(l.type==='armor'){itemModel('armor',l.x,l.y)}
   else drawSprite(l.type,l.x,l.y,34,34);
+ }
+ // Original mechanical encounter silhouettes and visible attack warning.
+ for(const n of ctx.npcs||[]){
+   if(!seen(n.x,n.y,100))continue;
+   const r=n.r,c=n.col;
+   g.save();g.translate(n.x,n.y);g.rotate(n.a);
+   if(n.role==='carrier'){
+     rect(-r-7,-r,r*2+14,r*2,'#182633',8);
+     for(const y of [-r,r-8])rect(-r-7,y,r*2+14,8,'#0d1820',3);
+     rect(-r,-r+9,r*2-6,r*2-18,'#526578',5);
+     rect(-15,-15,27,30,c,4);rect(r-12,-10,15,20,'#204554',3);
+     if(n.shielded){g.strokeStyle='#85dfff';g.lineWidth=3;g.beginPath();g.arc(0,0,r+12,0,TAU);g.stroke();}
+   }else{
+     circ(0,0,r+4,'#182633');circ(0,0,r,c);circ(0,0,r-7,'#354754');
+     if(n.role==='boss'){rect(-r-9,-r+9,12,r*2-18,c,4);rect(r-3,-r+9,12,r*2-18,c,4);}
+     circ(0,0,r*.4,c);rect(0,-3,r+8,6,'#d9ecf2',3);
+   }
+   g.restore();
+   if(n.windup>0){
+     const a=n.aim,length=115;g.strokeStyle='#ffe3a3';g.lineWidth=3;g.setLineDash([8,5]);g.beginPath();g.moveTo(n.x,n.y);g.lineTo(n.x+Math.cos(a)*length,n.y+Math.sin(a)*length);g.stroke();g.setLineDash([]);
+     g.strokeStyle='#ffe3a3';g.beginPath();g.arc(n.x,n.y,r+10,0,TAU);g.stroke();
+   }
+   text(n.name,n.x,n.y-r-24,12,'#fff4dd','center');
+   rect(n.x-32,n.y-r-16,64,7,'#172532',2);rect(n.x-32,n.y-r-16,64*n.hp/n.maxHp,7,c,2);
+   if(n.shielded)text('ESCORT SHIELD',n.x,n.y+r+13,10,'#9ce6ff','center');
  }
  for(const e of ents){
   if(e.hp<=0||!seen(e.x,e.y,65)||(e!==viewer&&hidden(e)&&dist(e,viewer)>70))continue;
@@ -634,9 +643,12 @@ function mapGraphic(mx,my,m,full=false){
   if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(11,m*.017));text(m<280?d.short.slice(0,5):d.short,x,y+size*1.1,size,'#fff8df','center');}
   else circ(mx+d.x*m,my+d.y*m,2.2,'#e4d8a9');
  }
- for(const c of ctx.loot)if(c.vault&&!c.opened&&!c.cancelled&&(c.challenge.group!=='hidden'||ctx.dist(c,P)<850||P.encounters?.[c.poi])){
-   const x=mx+c.x*k,y=my+c.y*k,r=full?5:3;
-   circ(x,y,r,c.challenge.color);g.strokeStyle='#52326e';g.lineWidth=1;g.stroke();
+ for(const e of ctx.events||[]){
+   if(e.cancelled||e.defeated)continue;
+   const n=e.carrier,x=mx+n.x*k,y=my+n.y*k,r=full?6:3.5;
+   if(e.def.kind==='convoy'){rect(x-r,y-r,r*2,r*2,e.def.color,1);g.strokeStyle='#163340';g.lineWidth=1;g.stroke();}
+   else {circ(x,y,r,e.def.color);g.strokeStyle='#3d2844';g.lineWidth=1;g.stroke();}
+   if(full)text(e.def.kind==='convoy'?'CONVOY':'BOSS',x,y-r-3,8,'#fff','center');
  }
  for(const c of ctx.loot)if(c.resupply&&!c.opened){
    const x=mx+c.x*k,y=my+c.y*k,r=full?5:3;
@@ -657,7 +669,7 @@ function overview(){
  mapGraphic(x,y,m,true);
  const bx=W_-84,by=8;rect(bx,by,74,32,'#344c41',5);text('CLOSE',bx+37,by+16,12,'#fff','center');
  text('Tap land to set or clear a waypoint',W_/2,y+m+15,11,'#f6efdb','center');
- text('Cyan: supplies · Colored markers: exotic encounters',W_/2,y+m+29,10,'#f6efdb','center');
+ text('Cyan: supplies · Circles: bosses · Squares: convoys',W_/2,y+m+29,10,'#f6efdb','center');
  buttons=[{id:'mapClose',x:bx,y:by,w:74,h:32,act:()=>ctx.toggleMap(false)},
    {id:'mapPin',x,y,w:m,h:m,act:p=>{
      if(!p||p.x<x||p.x>x+m||p.y<y||p.y>y+m)return;
@@ -718,26 +730,19 @@ function hud(){
  btn('heal',right-(compactHeal?columnGap:0),base-rowGap,rad,P.heal?'Heal…':'Heal',`×${(supplyCount(P,'med')+supplyCount(P,'bandage'))}`,()=>startHeal(P),P.heal?1-P.heal/HEAL:0);
  btn('rel',compactReload?right-2*columnGap:right,compactReload?base:base-2*rowGap,rad,'Reload','',()=>reload(P));
  btn('aim',right-(portrait?70:columnGap),base,rad,'Aim',autoAim?'auto':'manual',ctx.toggleAim);
- const c=nearbyChest(P),l=nearGun(P),locked=objectiveItem(c)&&!ctx.canOpenVault?.(P,c);
- if(c&&(!locked||!l))btn('openChest',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,locked?'LOCKED':ctx.openingChest?.chest===c?'Working':objectiveItem(c)?'ACT':'OPEN',objectiveItem(c)?'Encounter':c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/(ctx.openingChest.duration||chestOpenSeconds(c)):0);
+ const c=nearbyChest(P),l=nearGun(P);
+ if(c)btn('openChest',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,ctx.openingChest?.chest===c?'Working':'OPEN',c.resupply?'Supplies':c.rare?'Rare chest':'Chest',()=>openChest(nearbyChest(P)),ctx.openingChest?.chest===c?ctx.openingChest.t/(ctx.openingChest.duration||chestOpenSeconds(c)):0);
  else if(l)btn('take',right-(compactHeal?2*columnGap:columnGap),base-(short?72:82),rad,'Take',ammoTypeOf(l)?AMMO_TYPES[ammoTypeOf(l)].label+' ammo':itemName(l.gun||{type:l.type}),()=>{const n=nearGun(P);if(n)takeGun(P,n)});
- // A compact directional objective prompt, with real stage progress.
- const localEncounter=ctx.loot.find(v=>v.vault&&ctx.dist(P,v)<750);
- if(localEncounter){
-   const target=ctx.encounterTarget?.(P,localEncounter),checks=ctx.vaultStatus(P,localEncounter);
-   const prompt=checks[1]?.label||checks[0]?.label||'Claim exotic reward';
-   const timer=checks[2]?.label?.replace('Time left ','');
-   const boxW=Math.min(W_-24,330),bx=(W_-boxW)/2,by=portrait?Math.max(98,mapBottom+6):short?90:94;
-   rect(bx,by,boxW,48,'#152735e8',7);
-   text(localEncounter.challenge.title+' · '+(checks[0]?.label||'')+(timer?' · '+timer:''),W_/2,by+10,10,localEncounter.challenge.color,'center');
-   text(prompt.slice(0,47),W_/2,by+25,11,'#f8efd9','center');
-   if(target)text((target.vault?'Core':target.label)+' · '+Math.round(ctx.dist(P,target))+' u',W_/2,by+39,10,'#f8efd9','center');
-   if(target&&ctx.dist(P,target)>95){
-     const a=Math.atan2(target.y-P.y,target.x-P.x),rr=48,px=W_/2+Math.cos(a)*rr,py=H_/2+Math.sin(a)*rr;
-     g.save();g.translate(px,py);g.rotate(a);g.fillStyle=localEncounter.challenge.color;g.beginPath();g.moveTo(8,0);g.lineTo(-5,-5);g.lineTo(-5,5);g.closePath();g.fill();g.restore();
-   }
+ // Event title, shield status and health without covering the minimap.
+ const event=(ctx.events||[]).filter(e=>!e.cancelled&&!e.defeated&&ctx.dist(P,e.carrier)<750).sort((a,b)=>ctx.dist(P,a.carrier)-ctx.dist(P,b.carrier))[0];
+ if(event){
+   const n=event.carrier,boxW=Math.min(W_-24,310),bx=(W_-boxW)/2,by=portrait?Math.max(100,mapBottom+6):short?90:94;
+   rect(bx,by,boxW,40,'#152735e8',7);
+   text(event.def.title+' · '+GUNS[event.def.weapon].n,W_/2,by+10,11,event.def.color,'center');
+   const msg=!n.active?'Arrives in '+Math.max(0,Math.ceil(event.activeAt-time))+'s':n.shielded?'Escort drones remaining: '+event.members.filter(m=>m.role==='escort'&&m.hp>0).length:Math.ceil(n.hp)+' / '+n.maxHp+' integrity';
+   text(msg,W_/2,by+25,10,'#f8efd9','center');
+   rect(bx+9,by+33,boxW-18,3,'#334959',1);rect(bx+9,by+33,(boxW-18)*n.hp/n.maxHp,3,event.def.color,1);
  }
-
  if(touchUI)for(const s of Object.values(sticks)){if(s.fire&&Math.hypot(s.x,s.y)<=.35)continue;circ(s.ox,s.oy,42,'rgba(255,255,255,.14)');circ(s.ox+s.x*42,s.oy+s.y*42,19,'rgba(255,255,255,.5)')}
 }
   return { draw, get buttons(){return buttons;} };

@@ -220,50 +220,50 @@ for(const rare of [false,true]){
 }
 console.log('Chest supply and reserve integration passed.');
 
-// Rotating encounter stations, personal progression, interruption and one-time reward.
+// Autonomous world events stay separate from contestant placement.
 window.__lc.start('works');
-const vaults=game.loot.filter(l=>l.vault);
-assert.equal(vaults.length,6);
-assert.equal(new Set(vaults.map(l=>l.challenge.weapon)).size,6);
-assert.deepEqual(['standard','dynamic','hidden'].map(g=>vaults.filter(v=>v.challenge.group===g).length),[3,2,1]);
-assert.ok(vaults.every(v=>GUNS[v.challenge.weapon].exotic&&v.nodes.length===3&&v.nodes.every(n=>game.loot.includes(n))));
-const core=vaults.find(l=>l.challenge.group==='standard');
-for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(core.x<W/2?W-200:200,core.y<W/2?W-200:200,W,60));e.think=999;e.goal=null;e.target=null;}
-game.zone.t=999;game.P.x=core.x;game.P.y=core.y;game.P.armor=100;
-window.__lc.openChest(core);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(core.opened,false,'locked core rejects early claim');
-let actions=0;
-while(game.P.encounters?.[core.poi]?.index!==core.challenge.steps.length){
-  const target=window.__lc.encounterTarget(game.P,core);
-  assert.ok(target&&actions++<12,'every stage offers a valid target');
-  game.P.x=target.x;game.P.y=target.y;
-  assert.ok(window.__lc.canOpenVault(game.P,target));
-  window.__lc.openChest(target);
-  for(let i=0;i<Math.ceil(window.__lc.interactionSeconds(game.P,target)*60)+2;i++)window.__lc.step(1/60);
-  assert.equal(core.opened,false,'stages cannot grant the final reward');
+const events=window.__lc.s.events;
+assert.equal(events.length,6);
+assert.equal(events.filter(e=>e.def.kind==='boss').length,4);
+assert.equal(events.filter(e=>e.def.kind==='convoy').length,2);
+assert.equal(new Set(events.map(e=>e.def.weapon)).size,6);
+assert.equal(game.ents.length,N);
+assert.equal(game.loot.filter(l=>l.vault||l.encounterNode).length,0);
+const boss=events.find(e=>e.def.kind==='boss'),convoy=events.find(e=>e.def.kind==='convoy');
+assert.ok(convoy.route.length>=26&&convoy.members.length===3);
+for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(boss.carrier.x<W/2?W-200:200,boss.carrier.y<W/2?W-200:200,W,60));e.think=999;e.goal=null;e.target=null;}
+game.zone.t=999;
+while(game.time<Math.max(boss.activeAt,convoy.activeAt)+.1)window.__lc.step(1/30);
+assert.ok(window.__lc.s.npcs.includes(boss.carrier));
+assert.ok(window.__lc.s.npcs.includes(convoy.carrier));
+const start={x:convoy.carrier.x,y:convoy.carrier.y};
+for(let i=0;i<120;i++)window.__lc.step(1/60);
+assert.ok(Math.hypot(convoy.carrier.x-start.x,convoy.carrier.y-start.y)>40,'convoy actually moves');
+function tag(n,dmg){
+ game.P.x=n.x;game.P.y=n.y;
+ game.shots.push({x:n.x,y:n.y,vx:0,vy:0,life:1,dmg,own:game.P});
+ window.__lc.step(1/60);
 }
-assert.equal(window.__lc.canOpenVault(game.ents[1],core),false,'progress is personal');
-game.P.x=core.x;game.P.y=core.y;
-window.__lc.openChest(core);for(let i=0;i<50;i++)window.__lc.step(1/60);
-assert.equal(game.P.vaultChannel,true);
-game.shots.push({x:game.P.x,y:game.P.y,vx:0,vy:0,life:1,dmg:1,own:game.ents[1]});
-window.__lc.step(1/60);window.__lc.step(1/60);
-assert.equal(game.P.vaultChannel,false);assert.equal(core.opened,false);
-window.__lc.openChest(core);
-for(let i=0;i<Math.ceil(window.__lc.interactionSeconds(game.P,core)*60)+2;i++)window.__lc.step(1/60);
-assert.ok(core.opened);
-assert.equal(game.P.vaultChannel,false);
-const exotic=game.loot.find(l=>l.type==='gun'&&l.gun.k===core.challenge.weapon);
-assert.ok(exotic&&window.__lc.inventory.takeItem(game.P,exotic,true),'exotic awarded as manual pickup');
-assert.ok(!game.loot.includes(core)&&core.nodes.every(n=>!game.loot.includes(n)));
-window.__lc.start();assert.equal(game.loot.filter(l=>l.vault).length,6);
-assert.ok(!game.P.encounters,'encounter progress resets');
+const kills=game.P.kills;
+tag(convoy.carrier,999);
+assert.equal(convoy.carrier.hp,convoy.carrier.maxHp,'escorts protect cargo');
+for(const drone of convoy.members.filter(m=>m.role==='escort'))tag(drone,999);
+assert.equal(convoy.carrier.shielded,false);
+tag(convoy.carrier,999);assert.ok(convoy.defeated);
+tag(boss.carrier,999);assert.ok(boss.defeated);
+assert.equal(game.P.kills,kills,'NPCs do not count as contestant eliminations');
+assert.ok(game.loot.some(l=>l.type==='gun'&&l.gun.k===boss.def.weapon&&l.fromEncounter));
+assert.ok(game.loot.some(l=>l.type==='gun'&&l.gun.k===convoy.def.weapon&&l.fromEncounter));
+assert.equal(game.loot.filter(l=>l.type==='gun'&&l.gun.k===boss.def.weapon).length,1);
+assert.doesNotThrow(()=>window.__lc.draw());
+window.__lc.start();assert.equal(window.__lc.s.events.length,6);
+assert.ok(window.__lc.s.events.every(e=>!e.defeated));
 const baselineScale=game.scale;game.P.slots[1]={k:'sniper_rare',ammo:5};
 window.__lc.selectSlot(1);for(let i=0;i<70;i++)window.__lc.draw();
 assert.ok(Math.abs(game.zoom-baselineScale*.72)<.015,'all sniper rarities zoom out on equip');
 window.__lc.selectSlot(0);for(let i=0;i<70;i++)window.__lc.draw();
 assert.ok(Math.abs(game.zoom-baselineScale)<.015,'switching restores normal zoom');
-console.log('POI exotic conditions, one-time reward, reset and scoped zoom passed.');
+console.log('World-event combat, escort shield, movement, unique rewards, reset and scoped zoom passed.');
 
 // A long but isolated match verifies timed shared caches and their reset.
 window.__lc.start();
@@ -315,6 +315,7 @@ console.log('Hotbar tap-to-select and explicit consumable use passed.');
 elements['practice-mode']={checked:true};
 const matchesBefore=window.__lc.profile.data.matches,xpBefore=window.__lc.profile.data.xp;
 window.__lc.start();
+assert.equal(window.__lc.s.events.length,13,'full island practice includes all thirteen events');
 game.zone.r=1;game.zone.x=0;game.zone.y=0;game.P.hp=.001;
 window.__lc.step(1/30);
 assert.equal(game.state,'over');

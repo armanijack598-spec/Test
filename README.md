@@ -4,7 +4,7 @@ This project is the original Last Circle game, retaining its original canvas pre
 
 ## Island and match flow
 
-- The expanded 18,000 × 18,000 ocean-backed island has 36 named POIs across six regions, 48 winding road connections, 48 varied wilderness landmarks, two shallow streams, and six organically blended terrain regions. Landmarks have individually positioned centers, connected by a spanning road backbone and local dirt-road loops rather than a grid. The streams are shallow, traversable scenery; ocean collision is unchanged. The irregular coastline retains approximately 191 million playable square units (close to the previous 196 million), with beaches, coves, peninsulas and an impassable sea. The original nine landmarks and exotic vaults remain, joined by harbors, camps, farms, research stations, industrial sites and ruins.
+- The expanded 18,000 × 18,000 ocean-backed island has 36 named POIs across six regions, 48 winding road connections, 48 varied wilderness landmarks, two shallow streams, and six organically blended terrain regions. Landmarks have individually positioned centers, connected by a spanning road backbone and local dirt-road loops rather than a grid. The streams are shallow, traversable scenery; ocean collision is unchanged. The irregular coastline retains approximately 191 million playable square units (close to the previous 196 million), with beaches, coves, peninsulas and an impassable sea. The original nine landmarks and exotic event locations remain, joined by harbors, camps, farms, research stations, industrial sites and ruins.
 - Choose any of the 36 landing locations or random deployment. Tap the minimap or press M for a labeled island overview with storm circles; Escape closes it. Each match includes region-specific and wilderness chests, one rotating rare chest, 300 floor weapons, 245 typed ammo packs, 64 floor consumables, and six rotating single-use exotic encounters.
 - The main modes feature 60 contestants and longer early storm phases, while Juggernaut uses a smaller local starting circle.
 - Bots can open nearby unopened chests using a timed interaction. Large rooms now contain solid themed furniture, with the central paths and all four entrances preserved.
@@ -18,7 +18,7 @@ This project is the original Last Circle game, retaining its original canvas pre
 - Weapons require manual pickup (E or Take) by default; enable automatic pickup in the lobby to opt in. Supplies and ammo packs still auto-collect.
 - Seven independent ammo families—Light, Medium, Shell, Precision, Energy, Heavy, and Bolt—have distinct ground items and reserve limits. Reloads consume only the equipped item's family. Inventory shows each separate reserve and supports dropping a pack. Chest ammo matches the weapon families in that chest; resupply caches include three families.
 - Rare chests now award legendary/epic standard weapons, not exotics. Scoped sniper variants and Thunderstrike zoom out while equipped. Bots cannot directly fire at a human player from outside that player's viewport.
-- Every ordinary chest awards consumables alongside compatible ammo and weapon loot. The nine exotics are earned through distinct POI encounters; each active reward can be claimed once per match. The inspection panel displays actual item stats and scripted effects.
+- Every ordinary chest awards consumables alongside compatible ammo and weapon loot. The thirteen exotics are earned by defeating autonomous world-event machines; each active reward can be claimed once per match. The inspection panel displays actual item stats and scripted effects.
 
 ## Lobby and cosmetics
 - Expedition lobby with a character stage, battle-pass summary, dedicated deployment panel, seven visual mode cards, and a schematic island preview using the real coastline and all 36 landmark coordinates. Select a mode, choose a landing location, then deploy.
@@ -26,23 +26,27 @@ This project is the original Last Circle game, retaining its original canvas pre
 - The scrollable reward track has 100 individually claimable cosmetic and fixed-token rewards, with claim-all, earned/locked/claimed indicators, and persistent claims. Previously unlocked outfits and claimed tiers are retained. Equip outfits, back charms, trails, weapon finishes, elimination effects and banners independently. The reward track and cosmetic shop use free gameplay progression only; no paid track, random rewards or gameplay-stat bonuses.
 - Select a hotbar item with a tap, then use the separate USE button for a consumable (U on keyboard). Inventory drag works with touch, mouse or stylus and supports move-to-slot as a fallback.
 
-## POI exotic encounters
+## Exotic world events
 
-Each regular match selects three standard, two dynamic and one hidden encounter. Practice offers all nine on the full island; the smaller Juggernaut starting circle can limit available encounters. Dynamic encounters activate after a delay; hidden encounters appear on the map when approached or discovered.
+Puzzle challenges have been replaced by autonomous robotic bosses and armored cargo convoys. Normal matches select four bosses and two convoys from thirteen event definitions, with reduced availability in smaller starting circles. Full-island practice attempts to spawn every event. Bosses patrol near their home POI, approach visible contestants, telegraph energy attacks and become more active at low integrity. Convoys follow verified road centerlines, with two escort drones protecting their cargo; defeat both escorts to remove the shield. Events begin after a short delay and cancel when overtaken by the storm. Map circles identify bosses; squares identify convoys. World machines are separate from the contestant roster and do not affect placements or contestant KO counts.
 
-| Location | Exotic | Encounter |
+| Exotic | Event | Type |
 |---|---|---|
-| Sunspill Station | Solar Cannon | Restore three generators and charge the reactor |
-| Rainwater Works | Frostbite | Collect and deliver three coolant supplies |
-| Driftstone Quarry | Void Reaper | Activate three anchors and stabilize the anomaly |
-| Northstar Relay | Thunderstrike | Synchronize three antennas under a short deadline |
-| Sunset Basin | Dragon's Breath | Activate three guardian seals and hold the charge |
-| Glasshouse Gardens | Exotic Arc Caster | Route power in the correct B-A-C order |
-| Copper Grove | Prism Weaver | Align violet, amber and jade prisms in order |
-| Slate Yards | Gravity Lance | Collect and install two counterweights, activate lever |
-| Willow Crossing | Aether Bloom | Collect three seeds and nurture them at the core |
+| Solar Cannon | Helios Sentinel | Boss |
+| Frostbite | Glacier Warden | Boss |
+| Void Reaper | Rift Colossus | Boss |
+| Thunderstrike | Skywatch | Boss |
+| Dragon's Breath | Cinder Guardian | Boss |
+| Exotic Arc Caster | Circuit Courier | Convoy |
+| Prism Weaver | Prism Caravan | Convoy |
+| Gravity Lance | Atlas Hauler | Convoy |
+| Aether Bloom | Bloom Warden | Boss |
+| Echo Spindle | Echo Harvester | Convoy |
+| Ember Orbit | Ember Transport | Convoy |
+| Phase Bloom | Mirage Construct | Boss |
+| Tidal Pulse | Tide Carrier | Convoy |
 
-Progress is personal; the reward is shared and single-use. Interact with highlighted objective stations and return to the core after completing all stages. All objective interactions take time and are interrupted by damage, leaving range or loss of line of sight. Wrong circuit/prism sequences reset progress. Deadlines are mode-adjusted and storm exposure cancels an entire encounter. Bots follow the same rules. The final claim requires a 4.5-second uninterrupted channel, and the reward appears as a manual pickup. Guardian seals and counterweights are interaction-based, not autonomous bosses or simulated physics objects.
+Each event yields exactly one exotic and matching ammunition, collectible by any contestant. Standard and rare chests never award exotics. The four new exotics have original sprites and combination abilities: slowing bursts, slowing area pulses, shield-restoring chain arcs, and slowing displacement.
 
 ## Modes
 
@@ -53,7 +57,7 @@ Progress is personal; the reward is shared and single-use. Interact with highlig
 - All modes are local; no online matchmaking or revive system. Progression uses the top third of each mode's field rather than rewarding every team placement.
 
 ## Art pipeline
-- All 36 original PNG sprites are retained, with three new original exotic sprites; original character rendering and procedural ground/floor visuals are restored.
+- All 36 original PNG sprites are retained, with seven original exotic sprites; original character rendering and procedural ground/floor visuals are restored.
 - The asset manifest shares mappings with the inventory and preserves image aspect ratios.
 
 ## Project layout

@@ -22,14 +22,15 @@ export function createSimulationSystem(ctx) {
       if (e === ctx.P) ctx.activeChest = ctx.nearbyChest(ctx.P);
       if (Math.hypot(e.x - ctx.zone.x, e.y - ctx.zone.y) > ctx.zone.r) ctx.hurt(e, [2,3,4,6,9,13,18][ctx.zone.phase] * dt);
     }
+    const targets=[...ctx.ents,...(ctx.npcs||[])];
     for (let i = ctx.shots.length - 1; i >= 0; i--) {
-      const b = ctx.shots[i]; b.life -= dt; let dead = b.life <= 0;
+      const b = ctx.shots[i]; if(b.own?.npc&&b.own.event.cancelled){ctx.shots.splice(i,1);continue;} b.life -= dt; let dead = b.life <= 0;
       for (let k = 0; k < 3 && !dead; k++) {
         const x=b.x,y=b.y,tx=x+b.vx*dt/3,ty=y+b.vy*dt/3;
         const wallT=ctx.traceWall?.(x,y,tx,ty,2)??(ctx.hitsWall(tx,ty,2)?1:Infinity);
         let first=wallT,target=null;
         const dx=tx-x,dy=ty-y,a=dx*dx+dy*dy;
-        for(const e of ctx.ents){
+        for(const e of targets){
           if(e===b.own||allied(e,b.own)||e.hp<=0||(e===ctx.P&&!e.bot&&b.playerVisibleAtFire===false))continue;
           const ox=x-e.x,oy=y-e.y,c=ox*ox+oy*oy-e.r*e.r,q=ox*dx+oy*dy;
           const discriminant=q*q-a*c;
@@ -38,7 +39,7 @@ export function createSimulationSystem(ctx) {
         }
         if(target){
           b.x=x+dx*first;b.y=y+dy*first;
-          if(b.slow)target.chill=b.slow;
+          if(b.slow&&!target.shielded&&!b.boom)target.chill=Math.max(target.chill||0,b.slow);
           if(!b.boom){if(ctx.impact)ctx.impact(target,b);else ctx.hurt(target,b.dmg,b.own,b.crit);}
           dead=true;ctx.fx.push({x:b.x,y:b.y,vx:ctx.rnd(-60,60),vy:ctx.rnd(-60,60),t:.25,col:'#fff'});break;
         }

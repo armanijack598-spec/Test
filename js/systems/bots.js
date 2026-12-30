@@ -2,7 +2,7 @@ import {allied} from "./modes.js";
 import {ammoTypeOf} from '../config.js';
 import { activeGun,gunItems,canStore,canUse,useSlot,selectSlot,supplyCount,reserveFor } from "./inventory.js";
 export function createBotSystem(ctx) {
-  const hidden = e => !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
+  const hidden = e => !e.npc && !e.seen && ctx.bushes.some(b => ctx.dist(b, e) < b.r - 8);
 
   function sight(a, b) {
     if(ctx.lineClear)return ctx.lineClear(a,b);
@@ -17,8 +17,8 @@ export function createBotSystem(ctx) {
   function botThink(e) {
     e.think = ctx.rnd(.2, .4);
     let best = null, bd = 430;
-    for (const o of ctx.ents) {
-      if (o === e || allied(e,o) || o.hp <= 0) continue;
+    for (const o of [...ctx.ents,...(ctx.npcs||[])]) {
+      if (o === e || allied(e,o) || o.hp <= 0 || o.shielded) continue;
       const d = ctx.dist(e, o);
       if (d < bd && (!hidden(o) || d < 70) && sight(e, o)) { best = o; bd = d; }
     }
@@ -34,22 +34,15 @@ export function createBotSystem(ctx) {
     e.urgent = false;
     const leader=ctx.ents.find(o=>o.hp>0&&allied(e,o));
     if(!best&&leader&&ctx.dist(e,leader)>680){e.goal={x:leader.x,y:leader.y,chest:null};return;}
-    // Contest the same encounter stations as a human. Bots only pursue a
-    // reachable active objective when they are not in combat or storm danger.
-    const wantsExotic=!best&&e.hp>45&&!gunItems(e).some(w=>ctx.GUNS[w.k].exotic);
-    let focus=null,focusDist=800;
-    if(wantsExotic&&e.vaultPlan&&!e.vaultPlan.opened&&!e.vaultPlan.cancelled&&ctx.dist(e.vaultPlan,safe)<safe.r*.9&&ctx.dist(e,e.vaultPlan)<1500&&ctx.encounterTarget?.(e,e.vaultPlan)){focus=e.vaultPlan;focusDist=ctx.dist(e,focus);}
-    if(wantsExotic&&!focus)for(const v of ctx.loot){
-      if(!v.vault||v.opened||v.cancelled||!ctx.encounterTarget?.(e,v))continue;
-      const d=ctx.dist(e,v);if(d<focusDist&&ctx.dist(v,safe)<safe.r*.9){focus=v;focusDist=d;}
+    // Healthy, equipped bots may approach a nearby world event.
+    if(!best&&e.hp>65&&gunItems(e).length>=2&&!gunItems(e).some(w=>ctx.GUNS[w.k].exotic)){
+      const n=(ctx.npcs||[]).filter(n=>!n.shielded&&ctx.dist(e,n)<730&&ctx.dist(n,safe)<safe.r*.85).sort((a,b)=>ctx.dist(e,a)-ctx.dist(e,b))[0];
+      if(n){e.goal={x:n.x,y:n.y};return;}
     }
-    e.vaultPlan=focus;
-    const objective=focus&&ctx.encounterTarget?.(e,focus);
-    if(objective&&ctx.dist(objective,safe)<safe.r*.95){e.goal={x:objective.x,y:objective.y,chest:objective};return;}
     let l = null, ld = 500;
     for (const it of ctx.loot) {
       const dx=e.x-it.x,dy=e.y-it.y,limit=750;
-      if(Math.abs(dx)>limit||Math.abs(dy)>limit||it.vault||it.encounterNode)continue;
+      if(Math.abs(dx)>limit||Math.abs(dy)>limit)continue;
       const distance=Math.hypot(dx,dy),d=distance*(it.resupply ? .75 : 1);
       if(d>=ld||distance>(it.resupply?660:500))continue;
       const count=gunItems(e).length;
@@ -59,8 +52,8 @@ export function createBotSystem(ctx) {
         canStore(e,it)&&canUse(e,it.type);
       if (want && d < ld) { l = it; ld = d; }
     }
-    if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest'||l.vault ? l : null };
-    else if (!e.goal || e.goal.chest?.opened || e.goal.chest?.cancelled || (e.goal.chest?.vault||e.goal.chest?.encounterNode) || ctx.dist(e, e.goal) < 30)
+    if (l) e.goal = { x: l.x, y: l.y, chest: l.type === 'chest' ? l : null };
+    else if (!e.goal || e.goal.chest?.opened || e.goal.chest?.cancelled || ctx.dist(e, e.goal) < 30)
       e.goal = { x: ctx.clamp(e.x + ctx.rnd(-1, 1) * Math.min(safe.r, 1100), 50, ctx.W - 50), y: ctx.clamp(e.y + ctx.rnd(-1, 1) * Math.min(safe.r, 1100), 50, ctx.W - 50) };
   }
 

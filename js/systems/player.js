@@ -6,8 +6,8 @@ export function createPlayerSystem(ctx) {
     const weapon=activeGun(ctx.P);if(!weapon)return null;
     const G=ctx.GUNS[weapon.k],reach=Math.min(G.spd*G.life,G.scope?650:480);
     let best = null, bd = Infinity;
-    for (const o of ctx.ents) {
-      if (o === ctx.P || allied(o,ctx.P) || o.hp <= 0) continue;
+    for (const o of [...ctx.ents,...(ctx.npcs||[])]) {
+      if (o === ctx.P || allied(o,ctx.P) || o.hp <= 0 || o.shielded) continue;
       const d = ctx.dist(ctx.P, o);
       if (d > reach || (ctx.hidden(o) && d > 70) || Math.abs(o.x - ctx.P.x) * ctx.zoom > ctx.W_ / 2 || Math.abs(o.y - ctx.P.y) * ctx.zoom > ctx.H_ / 2 || !ctx.sight(ctx.P, o)) continue;
       const score = o === ctx.input.lock ? d - 60 : d;

@@ -25,7 +25,11 @@ export const GUNS={
  arc_exotic:{n:'Exotic Arc Caster',dmg:70,rate:.55,spd:820,spread:.06,pel:1,mag:9,rel:1.9,life:.8,critChance:.12,col:'#ff8cf4',boom:118,exotic:true},
  prism_weaver:{n:'Prism Weaver',dmg:34,rate:.62,spd:1050,spread:.025,pel:1,mag:8,rel:2.4,life:.85,col:'#8df6da',critChance:.04,chain:145,exotic:true},
  gravity_lance:{n:'Gravity Lance',dmg:48,rate:.85,spd:1300,spread:.012,pel:1,mag:5,rel:2.8,life:.9,col:'#ac9aff',critChance:.05,push:72,exotic:true},
- aether_bloom:{n:'Aether Bloom',dmg:24,rate:.33,spd:950,spread:.04,pel:1,mag:14,rel:2.2,life:.8,col:'#f5adcb',critChance:.06,siphon:.35,exotic:true}};
+ aether_bloom:{n:'Aether Bloom',dmg:24,rate:.33,spd:950,spread:.04,pel:1,mag:14,rel:2.2,life:.8,col:'#f5adcb',critChance:.06,siphon:.35,exotic:true},
+ echo_spindle:{n:'Echo Spindle',dmg:19,rate:.58,burst:3,spd:1030,spread:.035,pel:1,mag:21,rel:2.15,life:.75,critChance:.05,col:'#83e9ff',slow:.85,exotic:true},
+ ember_orbit:{n:'Ember Orbit',dmg:38,rate:.72,spd:850,spread:.045,pel:1,mag:7,rel:2.5,life:.8,critChance:.04,col:'#ffc56a',boom:92,slow:.8,exotic:true},
+ phase_bloom:{n:'Phase Bloom',dmg:23,rate:.39,spd:990,spread:.03,pel:1,mag:14,rel:2.2,life:.75,critChance:.06,col:'#e0a8ff',chain:115,siphon:.24,exotic:true},
+ tidal_pulse:{n:'Tidal Pulse',dmg:36,rate:.67,spd:1100,spread:.025,pel:1,mag:8,rel:2.45,life:.82,critChance:.06,col:'#70dbd3',push:42,slow:1.15,exotic:true}};
 export const RARITIES=[{id:'common',label:'Common',color:'#aeb4b8',mult:1},{id:'uncommon',label:'Uncommon',color:'#55c878',mult:1.08},{id:'rare',label:'Rare',color:'#4e9cff',mult:1.16},{id:'epic',label:'Epic',color:'#b46bfa',mult:1.25},{id:'legendary',label:'Legendary',color:'#f5bd45',mult:1.35}];
 // Fictional inventory families: each has its own ground pickup and storage cap.
 export const AMMO_TYPES=Object.freeze({
@@ -38,7 +42,7 @@ export const AMMO_TYPES=Object.freeze({
  bolt:{label:'Bolt',mark:'B',color:'#b6d889',cap:28,min:6,max:12}
 });
 export const AMMO_IDS=Object.keys(AMMO_TYPES);
-const families={pistol:'light',smg:'light',revolver:'light',heavy_pistol:'light',rifle:'medium',burst:'medium',lmg:'medium',minigun:'medium',shotgun:'shell',auto:'shell',double_barrel:'shell',dragon_breath:'shell',sniper:'precision',dmr:'precision',thunderstrike:'precision',pulse:'energy',arc:'energy',arc_exotic:'energy',frostbite:'energy',void_reaper:'energy',solar_cannon:'energy',prism_weaver:'energy',gravity_lance:'precision',aether_bloom:'energy',rocket:'heavy',crossbow:'bolt'};
+const families={pistol:'light',smg:'light',revolver:'light',heavy_pistol:'light',rifle:'medium',burst:'medium',lmg:'medium',minigun:'medium',shotgun:'shell',auto:'shell',double_barrel:'shell',dragon_breath:'shell',sniper:'precision',dmr:'precision',thunderstrike:'precision',pulse:'energy',arc:'energy',arc_exotic:'energy',frostbite:'energy',void_reaper:'energy',solar_cannon:'energy',prism_weaver:'energy',gravity_lance:'precision',aether_bloom:'energy',echo_spindle:'energy',ember_orbit:'heavy',phase_bloom:'energy',tidal_pulse:'energy',rocket:'heavy',crossbow:'bolt'};
 for(const [id,g] of Object.entries(GUNS)){g.ammoType=families[id];if(id==='sniper'||id==='thunderstrike')g.scope=.72;}
 export const ammoPickupType=id=>'ammo_'+id;
 export const ammoTypeOf=item=>item?.type==='ammo_box'?'light':AMMO_IDS.find(id=>item?.type===ammoPickupType(id))||null;
@@ -55,18 +59,21 @@ export const SUPPLIES={
 export const ODDS={pistol:14,smg:18,shotgun:14,rifle:17,revolver:12,auto:8,lmg:7,sniper:7,rocket:3,pulse:3,arc:6,burst:8,dmr:6,double_barrel:6,heavy_pistol:8,minigun:2,crossbow:4};
 
 
-// Each exotic is earned through an original sequence of physical POI stations.
-// "all" requires every listed station, in any order; a one-target stage is ordered.
-const step=(label,targets,seconds)=>({label,targets,seconds});
-export const VAULT_CHALLENGES=Object.freeze([
- {poi:'station',weapon:'solar_cannon',name:'Sunspill Station',title:'Solar Array',group:'standard',color:'#ffbf59',nodes:['Generator A','Generator B','Generator C'],window:80,steps:[step('Restore all generators',[0,1,2],2.5),step('Hold reactor charge',[-1],9)]},
- {poi:'works',weapon:'frostbite',name:'Rainwater Works',title:'Cold Circuit',group:'standard',color:'#8ce9ff',nodes:['Coolant Alpha','Coolant Beta','Coolant Gamma'],window:100,steps:[step('Collect coolant Alpha',[0],2),step('Deliver Alpha to chamber',[-1],2),step('Collect coolant Beta',[1],2),step('Deliver Beta to chamber',[-1],2),step('Collect coolant Gamma',[2],2),step('Freeze chamber',[-1],7)]},
- {poi:'quarry',weapon:'void_reaper',name:'Driftstone Quarry',title:'Anomaly Trial',group:'dynamic',color:'#bb8dff',nodes:['Void Anchor','Echo Anchor','Rift Anchor'],activeAt:32,window:65,steps:[step('Anchor the rift',[0,1,2],2.5),step('Stabilize the anomaly',[-1],11)]},
- {poi:'relay',weapon:'thunderstrike',name:'Northstar Relay',title:'Storm Synchronization',group:'dynamic',color:'#85baff',nodes:['West antenna','East antenna','Central antenna'],activeAt:40,window:48,steps:[step('Synchronize west antenna',[0],3),step('Synchronize east antenna',[1],3),step('Synchronize central antenna',[2],3),step('Receive the storm charge',[-1],6)]},
- {poi:'basin',weapon:'dragon_breath',name:'Sunset Basin',title:'Guardian Trial',group:'dynamic',color:'#ff8759',nodes:['Ember seal','Sun seal','Ash seal'],activeAt:38,window:75,steps:[step('Awaken the ember seal',[0],3),step('Break the sun seal',[1],4),step('Resolve the ash seal',[2],4),step('Endure the guardian charge',[-1],10)]},
- {poi:'gardens',weapon:'arc_exotic',name:'Glasshouse Gardens',title:'Arc Network',group:'standard',color:'#f49aff',nodes:['Node A','Node B','Node C'],resetOnWrong:true,window:65,steps:[step('Route power: B',[1],2),step('Route power: A',[0],2),step('Route power: C',[2],2),step('Test repaired circuit',[-1],6)]},
- {poi:'grove',weapon:'prism_weaver',name:'Copper Grove',title:'Prism Alignment',group:'hidden',color:'#9cf3d7',nodes:['Amber prism','Jade prism','Violet prism'],resetOnWrong:true,window:70,steps:[step('Align violet prism',[2],2),step('Align amber prism',[0],2),step('Align jade prism',[1],2),step('Focus the beam',[-1],6)]},
- {poi:'yards',weapon:'gravity_lance',name:'Slate Yards',title:'Counterweight Balance',group:'standard',color:'#c2a6ff',nodes:['Light counterweight','Heavy counterweight','Balance lever'],window:90,steps:[step('Collect light counterweight',[0],2),step('Install light counterweight',[-1],2),step('Collect heavy counterweight',[1],3),step('Install heavy counterweight',[-1],3),step('Balance gravity lever',[2],4),step('Stabilize platform',[-1],6)]},
- {poi:'crossing',weapon:'aether_bloom',name:'Willow Crossing',title:'Aether Garden',group:'hidden',color:'#ffa8d8',nodes:['Seed cache A','Seed cache B','Seed cache C'],window:105,steps:[step('Collect seed A',[0],2),step('Plant seed A',[-1],2),step('Collect seed B',[1],2),step('Plant seed B',[-1],2),step('Collect seed C',[2],2),step('Nurture the garden',[-1],10)]}
-].map(r=>Object.freeze({...r,nodes:Object.freeze(r.nodes),steps:Object.freeze(r.steps.map(s=>Object.freeze({...s,targets:Object.freeze(s.targets)})))})));
-export const chestOpenSeconds=c=>c?.vault?4.5:.72;
+// Each rare reward belongs to exactly one original world event.
+const event=(poi,weapon,title,kind,color,hp,pattern,activeAt=18)=>Object.freeze({poi,weapon,title,kind,color,hp,pattern,activeAt});
+export const EXOTIC_EVENTS=Object.freeze([
+ event('station','solar_cannon','Helios Sentinel','boss','#ffbf59',620,'fan'),
+ event('works','frostbite','Glacier Warden','boss','#8ce9ff',540,'burst'),
+ event('quarry','void_reaper','Rift Colossus','boss','#bb8dff',690,'ring'),
+ event('relay','thunderstrike','Skywatch','boss','#85baff',560,'burst'),
+ event('basin','dragon_breath','Cinder Guardian','boss','#ff8759',680,'fan'),
+ event('gardens','arc_exotic','Circuit Courier','convoy','#f49aff',340,'burst',28),
+ event('grove','prism_weaver','Prism Caravan','convoy','#9cf3d7',340,'burst',30),
+ event('yards','gravity_lance','Atlas Hauler','convoy','#c2a6ff',380,'fan',32),
+ event('crossing','aether_bloom','Bloom Warden','boss','#ffa8d8',580,'ring'),
+ event('relay','echo_spindle','Echo Harvester','convoy','#83e9ff',320,'burst',34),
+ event('station','ember_orbit','Ember Transport','convoy','#ffc56a',350,'fan',36),
+ event('quarry','phase_bloom','Mirage Construct','boss','#e0a8ff',610,'ring'),
+ event('works','tidal_pulse','Tide Carrier','convoy','#70dbd3',360,'fan',38)
+]);
+export const chestOpenSeconds=()=>.72;

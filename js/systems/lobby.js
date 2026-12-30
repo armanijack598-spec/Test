@@ -1,4 +1,4 @@
-import {W,GUNS,VAULT_CHALLENGES} from '../config.js';
+import {W,GUNS,EXOTIC_EVENTS} from '../config.js';
 import { COSMETICS,TIERS,COSMETIC_KINDS } from './profile.js';
 import {DISTRICTS,buildPOILayout} from './pois.js';
 import {drawBack,drawTrail} from "./cosmetic-art.js";
@@ -85,8 +85,9 @@ export function createLobbyUI({profile}){
     if(target)target.textContent=d?d.desc+' · '+d.chests+' standard chests':'Land anywhere on the island.';
     islandPreview(d);
     if($('lobby-practice-status'))$('lobby-practice-status').hidden=!$('practice-mode')?.checked;
-    const brief=$('deployment-vault'),v=VAULT_CHALLENGES.find(v=>v.poi===d?.id);
-    if(brief){brief.hidden=!v;brief.replaceChildren();if(v){brief.append(el('strong',GUNS[v.weapon].n+' · '+v.title),el('span',v.steps.map(r=>r.label).join(' → ')+' · Rotates each match; all nine in practice'));}}
+    const brief=$('deployment-vault'),events=EXOTIC_EVENTS.filter(v=>v.poi===d?.id);
+    if(brief){brief.hidden=!events.length;brief.replaceChildren();for(const v of events){brief.append(el('strong',GUNS[v.weapon].n+' · '+v.title),el('span',v.kind==='boss'?'Roaming guardian · defeat it to claim the exotic':'Armored road convoy · defeat both escorts, then cargo carrier'));}if(events.length)brief.append(el('span','Events rotate each match. Convoys travel along roads.'));}
+
   }
   const deployment=$('deployment');
   if(deployment){
