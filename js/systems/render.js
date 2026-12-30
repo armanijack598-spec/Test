@@ -577,8 +577,8 @@ function draw(){
    }
    g.restore();
    if(n.windup>0){
-     const a=n.aim,length=115;g.strokeStyle='#ffe3a3';g.lineWidth=3;g.setLineDash([8,5]);g.beginPath();g.moveTo(n.x,n.y);g.lineTo(n.x+Math.cos(a)*length,n.y+Math.sin(a)*length);g.stroke();g.setLineDash([]);
-     g.strokeStyle='#ffe3a3';g.beginPath();g.arc(n.x,n.y,r+10,0,TAU);g.stroke();
+     const length=n.warningRange||115;g.strokeStyle='#ffe3a3';g.lineWidth=2;g.setLineDash([8,5]);g.beginPath();for(const offset of n.warningAngles||[0]){const a=n.aim+offset;g.moveTo(n.x,n.y);g.lineTo(n.x+Math.cos(a)*length,n.y+Math.sin(a)*length);}g.stroke();g.setLineDash([]);
+     g.strokeStyle='#ffe3a3';g.beginPath();g.arc(n.x,n.y,r+10,0,TAU);g.stroke();text(n.attackLabel||'Charging',n.x,n.y+r+22,10,'#ffe3a3','center');
    }
    text(n.name,n.x,n.y-r-24,12,'#fff4dd','center');
    rect(n.x-32,n.y-r-16,64,7,'#172532',2);rect(n.x-32,n.y-r-16,64*n.hp/n.maxHp,7,c,2);
