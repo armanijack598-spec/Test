@@ -54,9 +54,59 @@ const positions=[
 ];
 const palettes={harbor:['#568c93','#9bbfc2'],research:['#7389a2','#bdced8'],lodge:['#748b77','#a6b995'],farm:['#9b9e61','#c4cb8b'],industry:['#927b6d','#c3a58d'],ruins:['#a38a76','#c4ad8e']};
 const byId=new Map([...original,...additions.map(([id,name,theme,chests,desc])=>({id,name,short:name.split(' ')[0],theme,chests,desc,radius:710,color:palettes[theme][0],ground:palettes[theme][1]}))].map(d=>[d.id,d]));
-export const DISTRICTS=Object.freeze(positions.map(([id,x,y])=>Object.freeze({...byId.get(id),x,y,region:regionAt(x,y).name})));
+// Authored outlines in local world units. Towns have street-shaped edges,
+// facilities have yards and bays, and rural areas have natural lobes. These
+// are shared by the terrain, map views, and location membership checks.
+const outlines={
+ grove:[[-610,-420],[-460,-580],[-160,-560],[-140,-630],[155,-615],[190,-555],[555,-565],[610,-360],[640,-110],[570,45],[630,230],[515,565],[180,570],[145,635],[-155,625],[-190,555],[-540,570],[-630,305],[-600,75],[-650,-105]],
+ works:[[-575,-535],[-90,-535],[-90,-335],[100,-335],[100,-520],[575,-520],[575,-250],[640,-250],[640,50],[560,50],[560,535],[85,535],[85,410],[-110,410],[-110,530],[-580,530],[-580,175],[-630,175],[-630,-215],[-575,-215]],
+ yards:[[-605,-530],[-65,-530],[-65,-430],[60,-430],[60,-530],[605,-530],[605,-230],[655,-230],[655,205],[605,205],[605,535],[40,535],[40,420],[-60,420],[-60,535],[-605,535],[-605,260],[-665,260],[-665,-210],[-605,-210]],
+ gardens:[[-605,-575],[600,-575],[600,-225],[665,-155],[665,55],[600,170],[590,605],[130,605],[65,495],[-65,495],[-135,605],[-600,605],[-600,185],[-665,130],[-665,-125],[-605,-210]],
+ crossing:[[-550,-515],[-100,-515],[-100,-630],[100,-630],[100,-550],[560,-550],[560,-100],[635,-100],[635,100],[555,100],[555,535],[105,535],[105,665],[-100,665],[-100,530],[-560,530],[-560,105],[-635,105],[-635,-100],[-550,-100]],
+ station:[[-600,-520],[-75,-520],[-75,-300],[75,-300],[75,-520],[600,-520],[600,-250],[685,-250],[685,250],[570,250],[570,490],[75,490],[75,295],[-80,295],[-80,490],[-570,490],[-570,250],[-685,250],[-685,-250],[-600,-250]],
+ basin:[[-570,-430],[-440,-575],[-180,-570],[-155,-625],[170,-625],[215,-535],[535,-555],[620,-350],[665,-75],[615,180],[550,470],[390,580],[170,600],[-170,620],[-220,560],[-530,570],[-620,320],[-655,45],[-610,-140]],
+ quarry:[[-575,-535],[-295,-565],[-170,-395],[110,-405],[260,-565],[600,-515],[645,-180],[600,15],[665,230],[575,550],[250,610],[75,410],[-115,440],[-245,570],[-585,545],[-635,260],[-600,40],[-670,-175]],
+ relay:[[-555,-555],[-90,-555],[-90,-390],[95,-390],[95,-555],[570,-555],[570,-185],[625,-185],[625,185],[595,185],[595,535],[125,535],[125,450],[-120,450],[-120,545],[-570,545],[-570,220],[-625,220],[-625,-220],[-555,-220]],
+ harbor:[[-600,-545],[-55,-545],[-55,-280],[80,-280],[80,-545],[575,-545],[655,-385],[655,120],[605,120],[605,540],[80,540],[80,330],[-90,330],[-90,540],[-610,540],[-610,165],[-675,165],[-675,-200],[-600,-200]],
+ research:[[-560,-545],[-100,-545],[-100,-365],[100,-365],[100,-545],[560,-545],[625,-200],[560,15],[630,180],[605,535],[-600,535],[-630,180],[-570,15],[-625,-200]],
+ lodge:[[-560,-490],[-420,-565],[-175,-565],[-155,-630],[170,-630],[190,-565],[530,-535],[610,-370],[565,-200],[640,-50],[610,155],[560,500],[365,570],[160,570],[155,630],[-155,630],[-185,570],[-530,535],[-610,315],[-640,60],[-585,-160]],
+ farm:[[-575,-550],[-275,-565],[-105,-505],[135,-530],[600,-550],[635,-280],[585,-40],[665,95],[610,520],[220,565],[55,480],[-250,560],[-605,550],[-665,200],[-600,-65],[-640,-290]],
+ industry:[[-615,-540],[-50,-540],[-50,-365],[75,-365],[75,-540],[615,-540],[615,-230],[665,-230],[665,230],[615,230],[615,540],[80,540],[80,380],[-60,380],[-60,540],[-615,540],[-615,230],[-665,230],[-665,-230],[-615,-230]],
+ ruins:[[-565,-535],[-300,-570],[-130,-405],[100,-430],[280,-545],[550,-535],[630,-290],[590,-135],[660,75],[615,325],[560,545],[250,580],[115,415],[-125,440],[-290,585],[-555,545],[-635,320],[-665,70],[-580,-155],[-625,-330]]
+};
+function footprintFor(d){
+  // Small, stable per-location offsets prevent repeated themes from sharing an
+  // identical silhouette. Keep the layout and the center of the town unchanged.
+  const seed=[...d.id].reduce((s,c)=>s*31+c.charCodeAt(0),0)>>>0;
+  return Object.freeze(outlines[d.theme].map(([x,y],i)=>Object.freeze({
+    x:x+Math.round(14*Math.sin(seed%101+i*2.17)),
+    y:y+Math.round(14*Math.cos(seed%83+i*1.83))
+  })));
+}
+export const DISTRICTS=Object.freeze(positions.map(([id,x,y])=>{
+ const d={...byId.get(id),x,y,region:regionAt(x,y).name},footprint=footprintFor(d);
+ const bounds=Object.freeze({minX:Math.min(...footprint.map(p=>p.x)),maxX:Math.max(...footprint.map(p=>p.x)),minY:Math.min(...footprint.map(p=>p.y)),maxY:Math.max(...footprint.map(p=>p.y))});
+ return Object.freeze({...d,footprint,bounds});
+}));
+export function districtContains(d,x,y,size,margin=0){
+ const px=x-(d.cx??d.x*size),py=y-(d.cy??d.y*size),b=d.bounds;
+ if(px<b.minX-margin||px>b.maxX+margin||py<b.minY-margin||py>b.maxY+margin)return false;
+ const ps=d.footprint;let inside=false;
+ for(let i=0,j=ps.length-1;i<ps.length;j=i++){
+   const a=ps[j],c=ps[i],dx=c.x-a.x,dy=c.y-a.y;
+   if((c.y>py)!==(a.y>py)&&px<(a.x-c.x)*(py-c.y)/(a.y-c.y)+c.x)inside=!inside;
+   const t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/(dx*dx+dy*dy)));
+   if((px-a.x-dx*t)**2+(py-a.y-dy*t)**2<=margin*margin)return true;
+ }
+ return inside;
+}
 export function districtAt(x,y,size,margin=0){
-  return DISTRICTS.find(d=>Math.hypot(x-d.x*size,y-d.y*size)<=d.radius+margin)||null;
+ return DISTRICTS.find(d=>districtContains(d,x,y,size,margin))||null;
+}
+// Single path helper: the same authored outline is used at every map scale.
+export function traceDistrict(g,d,ox,oy,k,factor=1){
+ const cx=ox+d.cx*k,cy=oy+d.cy*k;
+ g.beginPath();d.footprint.forEach((p,i)=>{const x=cx+p.x*k*factor,y=cy+p.y*k*factor;i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();
 }
 export function buildPOILayout({W,addWall,buildings,bushes}){
   const roads=[],roadRoutes=[],sites=[],props=[],lootAnchors=[],spawnAnchors=[],natural=[];

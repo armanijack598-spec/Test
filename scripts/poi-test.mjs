@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {COAST,islandContains,islandPosition,projectToIsland,islandSegmentClear} from '../js/systems/island.js';
-import {DISTRICTS,buildPOILayout,districtAt} from '../js/systems/pois.js';
+import {DISTRICTS,buildPOILayout,districtAt,districtContains,traceDistrict} from '../js/systems/pois.js';
 import {createMatchSystem,MAP_BUDGET} from '../js/systems/match.js';
 import {createWorld} from '../js/systems/world.js';
 import {W,N,AMMO_IDS,ammoTypeOf} from '../js/config.js';
@@ -12,6 +12,29 @@ const layout=buildPOILayout({W,addWall:raw.addWall,buildings,bushes});
 assert.equal(DISTRICTS.length,36);
 assert.equal(new Set(DISTRICTS.map(d=>d.name)).size,36);
 assert.equal(layout.sites.length,36);
+// The same non-circular geometry drives all maps, settlement placement and
+// player location. Every actual building and local chest anchor must be inside.
+assert.equal(new Set(DISTRICTS.map(d=>JSON.stringify(d.footprint))).size,36);
+const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+const areaOf=ps=>Math.abs(ps.reduce((v,p,i)=>{const q=ps[(i+1)%ps.length];return v+p.x*q.y-q.x*p.y;},0))/2;
+for(const d of layout.sites){
+ const ps=d.footprint;
+ assert.ok(ps.length>=12&&areaOf(ps)>650000&&areaOf(ps)<1800000,d.id+' sensible footprint area');
+ assert.ok(districtContains(d,d.cx,d.cy,W),d.id+' center inside');
+ assert.ok(ps.every(p=>islandContains(d.cx+p.x,d.cy+p.y,W,5)),d.id+' footprint on land');
+ for(let i=0;i<ps.length;i++)for(let j=i+2;j<ps.length;j++){
+  if(i===0&&j===ps.length-1)continue;
+  const a=ps[i],b=ps[(i+1)%ps.length],c=ps[j],q=ps[(j+1)%ps.length];
+  assert.ok(!(cross(a,b,c)*cross(a,b,q)<0&&cross(c,q,a)*cross(c,q,b)<0),d.id+' simple polygon');
+ }
+ for(const b of [...buildings,...layout.props,...raw.walls].filter(b=>b.poi===d.id)){
+  for(const [x,y] of [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]])assert.ok(districtContains(d,x,y,W),d.id+' developed structure contained');
+ }
+ for(const p of layout.lootAnchors.filter(a=>a.poi===d.id))assert.ok(districtContains(d,p.x,p.y,W),d.id+' anchor contained');
+ const points=[];traceDistrict({beginPath(){},moveTo(x,y){points.push({x,y})},lineTo(x,y){points.push({x,y})},closePath(){}},d,10,20,.1);
+ assert.equal(points.length,ps.length);assert.ok(Math.abs(points[0].x-(10+(d.cx+ps[0].x)*.1))<1e-8);
+}
+console.log('36 distinct, non-self-intersecting POI footprints cover every building and loot anchor.');
 const area=COAST.reduce((s,p,i)=>{const q=COAST[(i+1)%COAST.length];return s+p.x*q.y-q.x*p.y;},0)/2*W*W;
 assert.ok(area>185e6&&area<200e6,'preserve previous land area while rounding the coastline');
 assert.ok(!islandContains(200,200,W)&&!islandContains(W-200,W-200,W));

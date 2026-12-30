@@ -233,7 +233,13 @@ const boss=events.find(e=>e.def.kind==='boss'),convoy=events.find(e=>e.def.kind=
 assert.ok(convoy.route.length>=26&&convoy.members.length===3);
 for(const e of game.ents.slice(1)){Object.assign(e,projectToIsland(boss.carrier.x<W/2?W-200:200,boss.carrier.y<W/2?W-200:200,W,60));e.think=999;e.goal=null;e.target=null;}
 game.zone.t=999;
+// Keep the human outside every event's attack radius while waiting for the
+// delayed convoy. A random landing near an active boss could end the match.
+const quiet=window.__lc.s.mapLayout.sites.find(d=>events.every(ev=>Math.hypot(d.cx-ev.carrier.x,d.cy-ev.carrier.y)>1000&&(!ev.route||ev.route.every(p=>Math.hypot(d.cx-p.x,d.cy-p.y)>700)))&&game.ents.slice(1).every(e=>Math.hypot(d.cx-e.x,d.cy-e.y)>800));
+assert.ok(quiet,'isolated activation-test position');
+game.P.x=quiet.cx;game.P.y=quiet.cy;
 while(game.time<Math.max(boss.activeAt,convoy.activeAt)+.1)window.__lc.step(1/30);
+assert.equal(game.state,'play','test match stays active');
 assert.ok(window.__lc.s.npcs.includes(boss.carrier));
 assert.ok(window.__lc.s.npcs.includes(convoy.carrier));
 const start={x:convoy.carrier.x,y:convoy.carrier.y};

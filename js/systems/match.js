@@ -4,7 +4,7 @@ import { TAU,AMMO_IDS,AMMO_TYPES,ammoDrop } from "../config.js";
 import { makeLoadout } from "./inventory.js";
 import { rollSupply } from "./loot.js";
 
-import {DISTRICTS,buildPOILayout,districtAt} from './pois.js';
+import {DISTRICTS,buildPOILayout,districtAt,districtContains} from './pois.js';
 import {nearStream,vegetationDensity} from './terrain.js';
 export {DISTRICTS} from './pois.js';
 
@@ -15,7 +15,7 @@ export function createMatchSystem(ctx) {
     ctx.buildings = []; ctx.bushes = []; ctx.loot = []; ctx.shots = []; ctx.fx = []; ctx.feed = []; ctx.time = 0;
     const layout=buildPOILayout({W:ctx.W,addWall:ctx.addWall,buildings:ctx.buildings,bushes:ctx.bushes});
     ctx.mapLayout=layout;
-    const outside=p=>!layout.sites.some(d=>p.x>d.x0-85&&p.x<d.x0+d.w+85&&p.y>d.y0-85&&p.y<d.y0+d.h+85);
+    const outside=p=>!districtAt(p.x,p.y,ctx.W,85);
     const offRoad=p=>!nearStream(p.x,p.y,ctx.W,65)&&!layout.roads.some(r=>p.x>r.x-35&&p.x<r.x+r.w+35&&p.y>r.y-35&&p.y<r.y+r.h+35);
     const clear=(p,r=30)=>!ctx.world.hitsWall(p.x,p.y,r);
     function spot(predicate=()=>true,spacing=32){
@@ -39,7 +39,7 @@ export function createMatchSystem(ctx) {
       const p=pool[Math.floor(ctx.rnd(0,pool.length))%pool.length];used.push(p);return p;
     };
     function localSpot(d,predicate,spacing){
-      for(let n=0;n<150;n++){const p=ctx.world.freeSpotNear(d.x*ctx.W,d.y*ctx.W,d.radius);if(clear(p,spacing)&&Math.hypot(p.x-d.x*ctx.W,p.y-d.y*ctx.W)<=d.radius&&predicate(p))return p;}
+      for(let n=0;n<150;n++){const p=ctx.world.freeSpotNear(d.x*ctx.W,d.y*ctx.W,d.radius);if(clear(p,spacing)&&districtContains(d,p.x,p.y,ctx.W)&&predicate(p))return p;}
       return spot(p=>districtAt(p.x,p.y,ctx.W)?.id===d.id&&predicate(p),spacing);
     }
     // Distribute loot across the expanded world, with local loot at every landmark.
@@ -71,7 +71,7 @@ export function createMatchSystem(ctx) {
       let p, tries = 0;
       const district = leader||mode.boss&&i>0?null:i === 0 ? DISTRICTS.find(d => d.id === deployment) : i%3!==0 ? DISTRICTS[(team*11+3)%DISTRICTS.length] : null;
       const boss=mode.boss&&i>0?ctx.ents[0]:null;
-      const valid=q=>clear(q,30)&&ctx.ents.every(e=>ctx.dist(e,q)>=(leader&&e.team===team?70:250))&&(!district||Math.hypot(q.x-district.x*ctx.W,q.y-district.y*ctx.W)<=490)&&(!leader||ctx.dist(leader,q)<=460)&&(!boss||ctx.dist(boss,q)<=2300);
+      const valid=q=>clear(q,30)&&ctx.ents.every(e=>ctx.dist(e,q)>=(leader&&e.team===team?70:250))&&(!district||Math.hypot(q.x-district.x*ctx.W,q.y-district.y*ctx.W)<=490&&districtContains(district,q.x,q.y,ctx.W))&&(!leader||ctx.dist(leader,q)<=460)&&(!boss||ctx.dist(boss,q)<=2300);
       while(tries++<40){
         const q=boss?ctx.world.freeSpotNear(boss.x,boss.y,2300):leader?ctx.world.freeSpotNear(leader.x,leader.y,460):district?ctx.world.freeSpotNear(district.x*ctx.W,district.y*ctx.W,490):ctx.freeSpot();
         if(valid(q)){p=q;break;}

@@ -1,3 +1,4 @@
+import {districtAt,traceDistrict} from './pois.js';
 import {COAST,islandContains} from "./island.js";
 import {paintTerrain,paintStreams,nearStream} from "./terrain.js";
 import {drawBack,drawTrail,drawWrap} from "./cosmetic-art.js";
@@ -366,21 +367,19 @@ export function createRenderer(ctx) {
     for(const d of groundDecor)if(seen(d.x,d.y,d.r+4))groundVegetation(d);
   }
   function districtGround(g,d,ox,oy,k){
-    const palette={grove:'#a4c875',gardens:'#b2d47d',works:'#b7c7bd',yards:'#b7bdb4',crossing:'#dfc99b',station:'#dac6a1',basin:'#efd08d',quarry:'#c7b69a',relay:'#c4d5d6'};
-    g.save();const x=ox+d.cx*k,y=oy+d.cy*k,phase=d.cx*.017;
-    // Settlement ground blends into the surrounding biome instead of a uniform
-    // circular plot, with a stronger core around the actual buildings.
-    const angle=Math.sin(d.cx*.001+d.cy*.001)*.24;
-    for(const [factor,alpha] of [[1.04,.16],[.94,.24],[.84,.58]]){
-      organicPath(g,x,y,d.w*.63*k*factor,d.h*.63*k*factor,angle,phase);
-      g.fillStyle=palette[d.theme]||d.ground;g.globalAlpha=alpha;g.fill();
+    const palette={grove:'#9cba70',gardens:'#b2ce7b',works:'#a8b9b3',yards:'#b4b9ad',crossing:'#d2bd94',station:'#c5b59b',basin:'#e1c17f',quarry:'#c4b39a',relay:'#b7c9cb'};
+    g.save();
+    // Polygonal footprints are the actual developed areas, with a soft
+    // fringe instead of a repeating ellipse. On a tiny map the core stays legible.
+    for(const [factor,alpha] of [[1.10,.11],[1.045,.21],[1,.74]]){
+      traceDistrict(g,d,ox,oy,k,factor);g.fillStyle=palette[d.theme]||d.ground;g.globalAlpha=alpha;g.fill();
     }
     g.restore();
   }
   function siteGround(d){
     const g=ctx.g;// Organic, deterministic district silhouettes, shared with the overview.
     districtGround(g,d,0,0,1);
-    g.save();g.globalAlpha=.22;
+    g.save();traceDistrict(g,d,0,0,1);g.clip();g.globalAlpha=.22;
     if(['grove','gardens'].includes(d.theme)){
       for(let x=d.x0+45;x<d.x0+d.w-40;x+=110){rect(x,d.y0+30,6,d.h-60,'#4b6745',2);rect(x+8,d.y0+30,2,d.h-60,'#d9e7a8',1);}
     }else if(['quarry','basin'].includes(d.theme)){
@@ -618,9 +617,10 @@ function mapBase(g,mx,my,m,full,layout){
  g.save();g.lineCap='round';g.lineJoin='round';
  for(const r of layout.roadRoutes){g.strokeStyle=r.major?'#8e887a':'#b49a6b';g.lineWidth=Math.max(.8,r.width*k);g.beginPath();g.moveTo(mx+r.points[0].x*k,my+r.points[0].y*k);for(const p of r.points.slice(1))g.lineTo(mx+p.x*k,my+p.y*k);g.stroke();}
  g.restore();
+ if(full)for(const p of layout.props){g.fillStyle=p.col||'#8c927b';g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));}
+ const roofs={cabin:'#675744',adobe:'#826d52',utility:'#52636a',warehouse:'#3e5055',glasshouse:'#4c7664',market:'#795b46',station:'#596b6b',lab:'#4d6775'};
+ for(const p of ctx.buildings){g.fillStyle=roofs[p.style]||'#3b4c4b';g.fillRect(mx+p.x*k,my+p.y*k,Math.max(full?1:.6,p.w*k),Math.max(full?1:.6,p.h*k));}
  if(full){
-   g.fillStyle='#3b4c4b';
-   for(const p of ctx.buildings)g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));
    for(const p of ctx.walls)if(p.kind&&!p.interior){g.fillStyle=p.col||'#647d6e';g.fillRect(mx+p.x*k,my+p.y*k,Math.max(1,p.w*k),Math.max(1,p.h*k));}
    g.fillStyle='#3c6746';for(const b of ctx.bushes)if(b.r>=30){g.beginPath();g.arc(mx+b.x*k,my+b.y*k,Math.max(1.2,b.r*k*.6),0,Math.PI*2);g.fill();}
  }
@@ -639,10 +639,7 @@ function mapGraphic(mx,my,m,full=false){
  if(tile?.getContext)g.drawImage(tile,mx,my,m,m);else mapBase(g,mx,my,m,full,layout);
  g.strokeStyle='#c4a8ff';g.lineWidth=full?3:1.5;g.beginPath();g.arc(mx+z.x*k,my+z.y*k,z.r*k,0,Math.PI*2);g.stroke();
  if(z.to){g.setLineDash(full?[5,4]:[]);g.strokeStyle='#fff';g.lineWidth=full?2:1;g.beginPath();g.arc(mx+z.to.x*k,my+z.to.y*k,z.to.r*k,0,Math.PI*2);g.stroke();g.setLineDash([]);}
- for(const d of ctx.DISTRICTS){
-  if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(11,m*.017));text(m<280?d.short.slice(0,5):d.short,x,y+size*1.1,size,'#fff8df','center');}
-  else circ(mx+d.x*m,my+d.y*m,2.2,'#e4d8a9');
- }
+ for(const d of ctx.DISTRICTS)if(full){const x=mx+d.x*m,y=my+d.y*m,size=Math.max(7,Math.min(11,m*.017));text(m<280?d.short.slice(0,5):d.short,x,y+Math.max(size*1.1,d.bounds.maxY*k+size*.55),size,'#fff8df','center');}
  for(const e of ctx.events||[]){
    if(e.cancelled||e.defeated)continue;
    const n=e.carrier,x=mx+n.x*k,y=my+n.y*k,r=full?6:3.5;
@@ -696,7 +693,7 @@ function hud(){
  const compactHeal=!portrait&&base-rowGap-rad-6<mapBottom;
  mapGraphic(mx,my,m);
  text('MAP',mx+m/2,my+m-8,9,'#fff','center');
- const local=ctx.DISTRICTS.find(d=>Math.hypot(P.x-d.x*W,P.y-d.y*W)<=d.radius);
+ const local=districtAt(P.x,P.y,W);
  text(local?.name||'Open country',mx+m/2,my+m+12,10,'#f3ebd7','center');
  if(ctx.mapOpen){overview();return;}
  if(ctx.waypoint){

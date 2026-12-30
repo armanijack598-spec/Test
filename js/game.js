@@ -1,3 +1,4 @@
+import {districtAt,districtContains} from './systems/pois.js';
 import {modeFor,allied,remainingTeams} from './systems/modes.js';
 import {createProfile} from './systems/profile.js';
 import {createEncounterSystem,chooseEncounters} from './systems/encounters.js';
@@ -129,16 +130,13 @@ function trackVaultProgress(dt){
   if(state!=='play'&&state!=='spectate')return;
   for(const e of ents){
     if(e.hp<=0)continue;
-    for(const d of mapLayout.sites){
-      const dx=e.x-d.cx,dy=e.y-d.cy;
-      if(dx*dx+dy*dy>d.radius*d.radius)continue;
-      e.poiTime??={};e.poiTime[d.id]=(e.poiTime[d.id]||0)+dt;break;
-    }
+    const d=districtAt(e.x,e.y,W);
+    if(d){e.poiTime??={};e.poiTime[d.id]=(e.poiTime[d.id]||0)+dt;}
   }
 }
 function recordVaultCombat(by,target,amount,eliminated){
   if(!by||by.npc||by===target||amount<=0||!mapLayout)return;
-  const site=mapLayout.sites.find(d=>Math.hypot(by.x-d.cx,by.y-d.cy)<=d.radius&&Math.hypot(target.x-d.cx,target.y-d.cy)<=d.radius);
+  const site=mapLayout.sites.find(d=>districtContains(d,by.x,by.y,W)&&districtContains(d,target.x,target.y,W));
   if(!site)return;
   by.poiDamage??={};by.poiDamage[site.id]=(by.poiDamage[site.id]||0)+amount;
   if(eliminated){by.poiKills??={};by.poiKills[site.id]=(by.poiKills[site.id]||0)+1;}
